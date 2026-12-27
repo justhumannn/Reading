@@ -1,0 +1,164 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+
+import { fetchBookDetails } from '@/features/search/bookService';
+import { makeBook } from '@/features/search/testBooks';
+import { confirm } from '@/lib/confirm';
+
+import { EntryScreen } from './EntryScreen';
+import { fetchEntry, removeEntry, updateRecord } from './libraryService';
+import { cropPhoto, pickPhoto } from './photoPicker';
+import { deletePhoto, fetchPhotoUrls, savePhoto } from './photoService';
+import { customEdition, makeEntry } from './testEntries';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/features/search/bookService', () => ({ fetchBookDetails: jest.fn() }));
+jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
+jest.mock('@/lib/useLeaveGuard', () => ({ useLeaveGuard: () => (navigate: () => void) => navigate() }));
+jest.mock('./libraryService', () => ({ fetchEntry: jest.fn(), updateRecord: jest.fn(), removeEntry: jest.fn() }));
+jest.mock('./photoPicker', () => ({ pickPhoto: jest.fn(), cropPhoto: jest.fn() }));
+jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), savePhoto: jest.fn(), deletePhoto: jest.fn(), fetchPhotoUrls: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+
+const props = { entryId: 'entry-1', onDone: jest.fn(), onEditInfo: jest.fn() };
+const PHOTO = { uri: 'file:///p.jpg', width: 100, height: 150 };
+const press = async (name: string) => userEvent.press(await screen.findByRole('button', { name }));
+
+async function renderEntry(entry = makeEntry()) {
+  jest.mocked(fetchEntry).mockResolvedValue(entry);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  await render(<QueryClientProvider client={client}><EntryScreen {...props} /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.mocked(fetchBookDetails).mockResolvedValue([makeBook({ pages: 276 })]);
+  jest.mocked(fetchPhotoUrls).mockResolvedValue({ 'entry-1': 'https://photo' });
+  jest.mocked(confirm).mockResolvedValue(true);
+});
+
+test('읽은 쪽수를 고쳐 저장한다', async () => {
+  await renderEntry();
+  await fireEvent.changeText(await screen.findByLabelText('읽은 쪽'), '200');
+  await press('저장');
+  await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+  expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ status: 'reading', current_page: 200, total_pages: 320 }));
+});
+
+test('전체 쪽수를 적은 적이 없으면 서점 정보로 채워 둔다', async () => {
+  await renderEntry(makeEntry({ totalPages: null }));
+  await waitFor(() => expect(screen.getByLabelText('전체 쪽')).toHaveDisplayValue('276'));
+});
+
+test('완독으로 바꾸면 별점과 다 읽은 날을 적을 수 있다', async () => {
+  await renderEntry();
+  expect(await screen.findByLabelText('읽은 쪽')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('별점')).toBeNull();
+  await userEvent.press(screen.getByRole('radio', { name: '완독' }));
+  await userEvent.press(screen.getByTestId('rating-4', { includeHiddenElements: true }));
+  await fireEvent.changeText(screen.getByLabelText('독후감'), '좋았다');
+  await press('저장');
+  await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({
+    status: 'finished', rating: 4, review: '좋았다', finished_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  })));
+});
+
+test('잘못 적은 값은 저장하지 않고 이유를 알려준다', async () => {
+  await renderEntry();
+  await fireEvent.changeText(await screen.findByLabelText('읽은 쪽'), '999');
+  await press('저장');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/전체 쪽수보다/);
+  expect(updateRecord).not.toHaveBeenCalled();
+});
+
+test('저장에 실패하면 적은 내용을 그대로 두고 알려준다', async () => {
+  jest.mocked(updateRecord).mockRejectedValue(new Error('저장하지 못했어요.'));
+  await renderEntry();
+  await fireEvent.changeText(await screen.findByLabelText('독후감'), '쓰던 글');
+  await press('저장');
+  expect(await screen.findByRole('alert')).toHaveTextContent('저장하지 못했어요.');
+  expect(screen.getByLabelText('독후감')).toHaveDisplayValue('쓰던 글');
+  expect(props.onDone).not.toHaveBeenCalled();
+});
+
+test('저장하는 동안 고친 내용은 받지 않아, 저장된 것처럼 보이다 사라지지 않는다', async () => {
+  let fail = (_error: Error) => {};
+  jest.mocked(updateRecord).mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+  await renderEntry();
+  await fireEvent.changeText(await screen.findByLabelText('독후감'), '쓰던 글');
+  await press('저장');
+  await fireEvent.changeText(screen.getByLabelText('독후감'), '저장 중에 더 쓴 글');
+  expect(screen.getByLabelText('독후감')).toHaveDisplayValue('쓰던 글');
+  await act(async () => fail(new Error('저장하지 못했어요.')));
+  expect(await screen.findByRole('alert')).toHaveTextContent('저장하지 못했어요.');
+});
+
+test('저장하는 중에 화면을 떠났으면 서재로 끌고 가지 않는다', async () => {
+  let finish = () => {};
+  jest.mocked(updateRecord).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  await renderEntry();
+  await press('저장');
+  await screen.unmount();
+  await act(async () => finish());
+  expect(props.onDone).not.toHaveBeenCalled();
+});
+
+test('사진 주소를 받지 못하면 계속 기다리게 하지 않고 다시 불러올 수 있다', async () => {
+  jest.mocked(fetchPhotoUrls).mockRejectedValueOnce(new Error('offline'));
+  await renderEntry(makeEntry({ spinePhotoAt: '2026-12-28T00:00:00Z' }));
+  await press('책등 사진 다시 불러오기');
+  expect(await screen.findByLabelText('내가 찍은 책등 사진')).toBeOnTheScreen();
+});
+
+test('서재에서 빼기 전에 한 번 더 묻는다', async () => {
+  jest.mocked(confirm).mockResolvedValueOnce(false);
+  await renderEntry();
+  await press('서재에서 빼기');
+  expect(removeEntry).not.toHaveBeenCalled();
+  await press('서재에서 빼기');
+  await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+  expect(removeEntry).toHaveBeenCalledWith(makeEntry());
+});
+
+test('표지를 찍어 자르고 저장한다', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue(PHOTO);
+  jest.mocked(cropPhoto).mockResolvedValue('anBlZw==');
+  await renderEntry();
+  await press('표지 사진 찍기');
+  await press('이대로 쓰기');
+  await waitFor(() => expect(savePhoto).toHaveBeenCalledWith(makeEntry(), 'cover', 'anBlZw=='));
+  expect(pickPhoto).toHaveBeenCalledWith('camera');
+  await waitFor(() => expect(screen.queryByRole('button', { name: '이대로 쓰기' })).toBeNull());
+});
+
+test('사진을 고르지 않고 닫으면 자르기 화면이 열리지 않고, 못 열면 알려준다', async () => {
+  jest.mocked(pickPhoto).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('사진을 열지 못했어요.'));
+  await renderEntry();
+  await press('책등 사진 앨범에서 고르기');
+  expect(screen.queryByRole('button', { name: '이대로 쓰기' })).toBeNull();
+  await press('책등 사진 앨범에서 고르기');
+  expect(await screen.findByRole('alert')).toHaveTextContent('사진을 열지 못했어요.');
+});
+
+test('찍어 둔 사진을 보여주고, 지울 수 있다', async () => {
+  const entry = makeEntry({ spinePhotoAt: '2026-12-28T00:00:00Z' });
+  await renderEntry(entry);
+  expect(await screen.findByLabelText('내가 찍은 책등 사진')).toBeOnTheScreen();
+  await press('책등 사진 지우기');
+  await waitFor(() => expect(deletePhoto).toHaveBeenCalledWith(entry, 'spine'));
+});
+
+test('직접 등록한 책만 책 정보를 고칠 수 있다', async () => {
+  await renderEntry(makeEntry({ edition: customEdition() }));
+  await press('책 정보 고치기');
+  expect(props.onEditInfo).toHaveBeenCalled();
+  expect(fetchBookDetails).not.toHaveBeenCalled();
+});
+
+test('지워진 기록이면 알려주고, 못 불러오면 다시 시도할 수 있다', async () => {
+  jest.mocked(fetchEntry).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(null);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  await render(<QueryClientProvider client={client}><EntryScreen {...props} /></QueryClientProvider>);
+  await press('다시 시도');
+  expect(await screen.findByText('서재에 없는 책이에요')).toBeOnTheScreen();
+});

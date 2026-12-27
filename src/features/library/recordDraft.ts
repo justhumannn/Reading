@@ -1,0 +1,113 @@
+import type { LibraryEntry, ReadingStatus } from './entry';
+
+/** 입력칸에 적힌 그대로의 값. */
+export type RecordDraft = {
+  status: ReadingStatus;
+  rating: number | null;
+  review: string;
+  currentPage: string;
+  totalPages: string;
+  startedOn: string;
+  finishedOn: string;
+};
+
+export type RecordChanges = {
+  status: ReadingStatus;
+  rating?: number | null;
+  review?: string | null;
+  current_page?: number;
+  total_pages?: number | null;
+  started_on?: string | null;
+  finished_on?: string | null;
+};
+
+type ParseResult = { ok: true; changes: RecordChanges } | { ok: false; message: string };
+
+export const MAX_REVIEW_LENGTH = 10_000;
+const MAX_PAGES = 100_000;
+
+class DraftError extends Error {}
+
+export function toDraft(entry: LibraryEntry, bookPages: number | null): RecordDraft {
+  return {
+    status: entry.status,
+    rating: entry.rating,
+    review: entry.review ?? '',
+    currentPage: entry.currentPage > 0 ? String(entry.currentPage) : '',
+    totalPages: String(entry.totalPages ?? bookPages ?? ''),
+    startedOn: entry.startedOn ?? '',
+    finishedOn: entry.finishedOn ?? '',
+  };
+}
+
+export function toLocalDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function formatDateInput(input: string): string {
+  const digits = input.replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join('-');
+}
+
+export function changeStatus(draft: RecordDraft, status: ReadingStatus, today: string): RecordDraft {
+  if (status === 'reading') return { ...draft, status, startedOn: draft.startedOn || today };
+  if (status === 'finished') return { ...draft, status, finishedOn: draft.finishedOn || today };
+  return { ...draft, status };
+}
+
+function parsePages(value: string, name: string, min: number): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const pages = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+  if (!(pages >= min && pages <= MAX_PAGES)) throw new DraftError(`${name}는 ${min} 이상의 숫자로 적어 주세요.`);
+  return pages;
+}
+
+function parseDate(value: string, name: string, today: string): string | null {
+  if (value === '') return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  const isReal = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+  if (!isReal) throw new DraftError(`${name}을 2026-01-31처럼 적어 주세요.`);
+  if (value > today) throw new DraftError(`${name}이 아직 오지 않은 날짜예요.`);
+  return value;
+}
+
+/**
+ * 지금 상태에서 화면에 보이는 값만 저장한다. 숨은 값은 건드리지 않아, 상태를 되돌리면 다시 볼 수 있다.
+ * 다만 다시 읽기 시작한 책의 다 읽은 날은 비운다. 새로 적을 시작한 날보다 빠를 수 있어서다.
+ */
+function toChanges(draft: RecordDraft, today: string): RecordChanges {
+  if (draft.status === 'want') return { status: 'want' };
+
+  const totalPages = parsePages(draft.totalPages, '전체 쪽수', 1);
+  const currentPage = parsePages(draft.currentPage, '읽은 쪽수', 0) ?? 0;
+  const isFinished = draft.status === 'finished';
+  if (!isFinished && totalPages !== null && currentPage > totalPages) throw new DraftError('읽은 쪽수가 전체 쪽수보다 많아요.');
+
+  const startedOn = parseDate(draft.startedOn, '시작한 날', today);
+  const finishedOn = isFinished ? parseDate(draft.finishedOn, '다 읽은 날', today) : null;
+  if (startedOn && finishedOn && finishedOn < startedOn) throw new DraftError('다 읽은 날이 시작한 날보다 빨라요.');
+
+  const review = draft.review.trim();
+  if (review.length > MAX_REVIEW_LENGTH) throw new DraftError('독후감은 10,000자까지 쓸 수 있어요.');
+
+  return {
+    status: draft.status,
+    ...(isFinished ? { rating: draft.rating } : {}),
+    review: review || null,
+    current_page: isFinished ? totalPages ?? currentPage : currentPage,
+    total_pages: totalPages,
+    started_on: startedOn,
+    finished_on: finishedOn,
+  };
+}
+
+export function parseDraft(draft: RecordDraft, today: string): ParseResult {
+  try {
+    return { ok: true, changes: toChanges(draft, today) };
+  } catch (error) {
+    if (error instanceof DraftError) return { ok: false, message: error.message };
+    throw error;
+  }
+}

@@ -1,0 +1,65 @@
+import { changeStatus, formatDateInput, parseDraft, toDraft, toLocalDate } from './recordDraft';
+import { makeEntry } from './testEntries';
+
+const TODAY = '2026-12-28';
+const draft = (overrides = {}) => ({ ...toDraft(makeEntry(), null), ...overrides });
+
+test('저장된 기록을 입력칸 값으로 바꾸고, 전체 쪽수가 없으면 서점 정보로 채운다', () => {
+  expect(toDraft(makeEntry(), 999)).toEqual({
+    status: 'reading', rating: null, review: '', currentPage: '120', totalPages: '320', startedOn: '2026-12-01', finishedOn: '',
+  });
+  expect(toDraft(makeEntry({ totalPages: null, currentPage: 0 }), 276)).toMatchObject({ currentPage: '', totalPages: '276' });
+});
+
+test('상태를 바꾸면 날짜를 오늘로 채우되, 적어 둔 날짜는 지킨다', () => {
+  expect(changeStatus(draft({ startedOn: '' }), 'reading', TODAY).startedOn).toBe(TODAY);
+  expect(changeStatus(draft(), 'finished', TODAY)).toMatchObject({ status: 'finished', startedOn: '2026-12-01', finishedOn: TODAY });
+  expect(changeStatus(draft({ finishedOn: '2026-12-20' }), 'finished', TODAY).finishedOn).toBe('2026-12-20');
+});
+
+test('읽는 중인 책은 쪽수와 시작한 날을 저장하고, 다 읽은 날은 비운다', () => {
+  expect(parseDraft(draft({ currentPage: '200' }), TODAY)).toEqual({
+    ok: true,
+    changes: { status: 'reading', review: null, current_page: 200, total_pages: 320, started_on: '2026-12-01', finished_on: null },
+  });
+});
+
+test('완독한 책은 별점과 독후감을 저장하고, 읽은 쪽수를 끝까지 채운다', () => {
+  const finished = draft({ status: 'finished', rating: 4.5, review: ' 좋았다 \n', finishedOn: TODAY });
+  expect(parseDraft(finished, TODAY)).toEqual({
+    ok: true,
+    changes: { status: 'finished', rating: 4.5, review: '좋았다', current_page: 320, total_pages: 320, started_on: '2026-12-01', finished_on: TODAY },
+  });
+});
+
+test('언제 읽었는지 몰라도 완독으로 저장할 수 있다', () => {
+  expect(parseDraft(draft({ status: 'finished', startedOn: '', finishedOn: '' }), TODAY)).toMatchObject({ ok: true, changes: { started_on: null, finished_on: null } });
+});
+
+test('읽고 싶은 책은 상태만 바꿔, 전에 쓴 기록을 지우지 않는다', () => {
+  expect(parseDraft(draft({ status: 'want', currentPage: '잘못' }), TODAY)).toEqual({ ok: true, changes: { status: 'want' } });
+});
+
+test.each([
+  [{ currentPage: '400' }, /전체 쪽수보다/],
+  [{ currentPage: '-3' }, /숫자로/],
+  [{ totalPages: '0' }, /전체 쪽수/],
+  [{ startedOn: '2026-02-30' }, /시작한 날/],
+  [{ startedOn: '2027-01-01' }, /아직 오지 않은/],
+  [{ status: 'finished', finishedOn: '2026-11-30' }, /시작한 날보다/],
+  [{ status: 'finished', finishedOn: '2026-13-01' }, /다 읽은 날/],
+  [{ review: '가'.repeat(10001) }, /10,000자/],
+])('잘못 적은 값 %#은 이유를 알려준다', (overrides, message) => {
+  const result = parseDraft(draft(overrides), TODAY);
+  expect(result).toEqual({ ok: false, message: expect.stringMatching(message) });
+});
+
+test('숫자만 적어도 날짜 모양으로 맞춘다', () => {
+  expect(formatDateInput('20261228')).toBe('2026-12-28');
+  expect(formatDateInput('202612')).toBe('2026-12');
+  expect(formatDateInput('2026-12-281')).toBe('2026-12-28');
+});
+
+test('오늘 날짜는 기기의 시간대를 따른다', () => {
+  expect(toLocalDate(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
+});
