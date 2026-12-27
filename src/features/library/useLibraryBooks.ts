@@ -36,8 +36,10 @@ export function usePhotoUrls(entries: LibraryEntry[], kind: PhotoKind) {
 }
 
 type LibraryBooks = {
-  /** entries와 같은 순서. */
+  /** books, details, photoUrls는 entries와 같은 순서다. */
   books: SummaryBook[];
+  details: (Book | null | undefined)[];
+  photoUrls: (string | undefined)[];
   /** 출처를 적을 때 쓰는, 서점과 도서관에서 받은 정보. */
   sources: Book[];
   hasError: boolean;
@@ -45,8 +47,8 @@ type LibraryBooks = {
 };
 
 /** 책 정보는 약관에 따라 저장하지 않으므로 볼 때마다 서점에 묻는다. */
-export function useLibraryBooks(entries: LibraryEntry[]): LibraryBooks {
-  const covers = usePhotoUrls(entries, 'cover');
+export function useLibraryBooks(entries: LibraryEntry[], photoKind: PhotoKind = 'cover'): LibraryBooks {
+  const photoUrls = usePhotoUrls(entries, photoKind).map(({ data }) => data);
   const details = useQueries({
     queries: entries.map(({ edition }) => {
       const ref = toDetailRef(edition);
@@ -60,7 +62,9 @@ export function useLibraryBooks(entries: LibraryEntry[]): LibraryBooks {
     }),
   });
   return {
-    books: entries.map((entry, index) => toDisplayBook(entry, details[index]?.data, details[index]?.isLoading ?? false, covers[index]?.data)),
+    books: entries.map((entry, index) => toDisplayBook(entry, details[index]?.data, details[index]?.isLoading ?? false, photoKind === 'cover' ? photoUrls[index] : undefined)),
+    details: details.map(({ data }) => data),
+    photoUrls,
     sources: details.flatMap(({ data }) => (data ? [data] : [])),
     hasError: details.some(({ isError }) => isError),
     retry: () => details.filter(({ isError }) => isError).forEach(({ refetch }) => refetch()),

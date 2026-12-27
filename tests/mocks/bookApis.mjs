@@ -5,7 +5,7 @@ const PORT = 8787;
 
 const yes24Book = (itemId, isbn13, title, overrides = {}) => ({
   itemId, isbn13, title, author: '모의 저자', publisher: '모의 출판사', goodsType: '도서', adultYn: 'N',
-  publishDate: '20240315', pages: 320, cover: `https://image.yes24.com/goods/${itemId}/L`,
+  publishDate: '20240315', pages: 320, goodsSortNm: '국내도서-소설/시/희곡', width: 128, length: 188, height: 21, cover: `https://image.yes24.com/goods/${itemId}/L`,
   sideCover: `https://image.yes24.com/goods/${itemId}/SIDE/L`, link: `https://www.yes24.com/product/goods/${itemId}`, ...overrides,
 });
 
@@ -16,7 +16,7 @@ const YES24_BOOKS = [
   ...Array.from({ length: 25 }, (_, index) => yes24Book(900000100 + index, '', `모의 전집 ${index + 1}권`, { pages: 180 + index * 7 })),
 ];
 const LIBRARY_BOOKS = [
-  { TITLE: '도서관에만 있는 책', AUTHOR: '모의 저자', PUBLISHER: '모의 향토출판', EA_ISBN: '9791100000038', PAGE: '212 p.', PUBLISH_PREDATE: '20190402', EBOOK_YN: 'N' },
+  { TITLE: '도서관에만 있는 책', AUTHOR: '모의 저자', PUBLISHER: '모의 향토출판', EA_ISBN: '9791100000038', PAGE: '212 p.', PUBLISH_PREDATE: '20190402', EBOOK_YN: 'N', KDC: '911.8', EA_ADD_CODE: '03910' },
 ];
 
 const failure = (status, errorCode) => ({ status, body: { success: false, message: '모의 오류', data: null, errorCode } });

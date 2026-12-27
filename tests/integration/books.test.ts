@@ -68,5 +68,5 @@ test('목록에 없는 리커버는 나만 보는 판본으로 만들고 지울 
 test('서재의 책 정보를 순서대로 한 번에 가져온다', async () => {
   const { data } = await call(reader, { action: 'details', refs: [{ isbn13: LIBRARY_ONLY }, { source: 'yes24', sourceItemId: '900000002' }, { source: 'yes24', sourceItemId: '123' }] });
   expect(data.isComplete).toBe(true);
-  expect(data.books).toMatchObject([{ title: '도서관에만 있는 책' }, { title: '밤의 서재 (10주년 리커버)' }, null]);
+  expect(data.books).toMatchObject([{ title: '도서관에만 있는 책' }, { title: '밤의 서재 (10주년 리커버)', bookClass: '문학', lengthMm: 188, thicknessMm: 21 }, null]);
 });

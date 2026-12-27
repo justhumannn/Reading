@@ -50,6 +50,21 @@ test('전체 쪽수를 적은 적이 없으면 서점 정보로 채워 둔다', 
   await waitFor(() => expect(screen.getByLabelText('전체 쪽')).toHaveDisplayValue('276'));
 });
 
+test('갈래를 비워 두었으면 서점 분류로 되돌리지 않는다', async () => {
+  await renderEntry();
+  await screen.findByText('밤의 서재');
+  expect(screen.getByText('갈래 없음')).toBeOnTheScreen();
+});
+
+test('갈래를 바꿀 수 있다', async () => {
+  await renderEntry(makeEntry({ genre: '문학' }));
+  expect(await screen.findByText('문학')).toBeOnTheScreen();
+  await press('갈래 바꾸기');
+  await userEvent.press(screen.getByRole('radio', { name: '예술·만화' }));
+  await press('저장');
+  await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ genre: '예술' })));
+});
+
 test('완독으로 바꾸면 별점과 다 읽은 날을 적을 수 있다', async () => {
   await renderEntry();
   expect(await screen.findByLabelText('읽은 쪽')).toBeOnTheScreen();

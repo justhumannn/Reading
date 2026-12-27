@@ -10,18 +10,18 @@ export const colors = {
   error: '#B3261E',
 } as const;
 
-/** 한국십진분류(KDC)의 열 갈래. 책등 색은 장식이 아니라 갈래를 뜻한다. */
+/** 한국십진분류(KDC)의 열 갈래. 책등 색은 장식이 아니라 갈래를 뜻한다. label은 분류 이름만으로 떠올리기 어려운 책을 덧붙인 말이다. */
 export const bookClasses = {
-  총류: { code: '000', color: '#5F6B73' },
-  철학: { code: '100', color: '#5B4B8A' },
-  종교: { code: '200', color: '#E3B23C' },
-  사회과학: { code: '300', color: '#1F5FA8' },
-  자연과학: { code: '400', color: '#1C7C54' },
-  기술과학: { code: '500', color: '#E07A2B' },
-  예술: { code: '600', color: '#D9517A' },
-  언어: { code: '700', color: '#2A9DA5' },
-  문학: { code: '800', color: '#BF2B2B' },
-  역사: { code: '900', color: '#6E4A35' },
+  총류: { code: '000', label: '총류·컴퓨터', color: '#5F6B73' },
+  철학: { code: '100', label: '철학·심리', color: '#5B4B8A' },
+  종교: { code: '200', label: '종교', color: '#E3B23C' },
+  사회과학: { code: '300', label: '사회·경제', color: '#1F5FA8' },
+  자연과학: { code: '400', label: '자연과학', color: '#1C7C54' },
+  기술과학: { code: '500', label: '기술·생활', color: '#E07A2B' },
+  예술: { code: '600', label: '예술·만화', color: '#D9517A' },
+  언어: { code: '700', label: '언어', color: '#2A9DA5' },
+  문학: { code: '800', label: '문학', color: '#BF2B2B' },
+  역사: { code: '900', label: '역사·여행', color: '#6E4A35' },
 } as const;
 
 export type BookClass = keyof typeof bookClasses;

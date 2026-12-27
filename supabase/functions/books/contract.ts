@@ -6,6 +6,10 @@ import { toIsbn13 } from './isbn.ts';
 export const isbn13Schema = z.string().refine((value) => toIsbn13(value) === value, '올바른 ISBN이 아닙니다');
 const yes24ItemIdSchema = z.string().regex(/^\d{1,18}$/);
 
+/** 한국십진분류의 열 갈래. 순서가 분류 기호의 첫 자리(0~9)다. */
+export const bookClassSchema = z.enum(['총류', '철학', '종교', '사회과학', '자연과학', '기술과학', '예술', '언어', '문학', '역사']);
+export type BookClass = z.infer<typeof bookClassSchema>;
+
 export const bookSchema = z.object({
   source: z.enum(['yes24', 'nl']),
   sourceItemId: z.string(),
@@ -16,6 +20,10 @@ export const bookSchema = z.object({
   publishedOn: z.string().nullable(),
   pages: z.number().nullable(),
   format: z.string(),
+  bookClass: bookClassSchema.nullable(),
+  /** 책등의 길이와 두께. */
+  lengthMm: z.number().nullable(),
+  thicknessMm: z.number().nullable(),
   coverUrl: z.string().nullable(),
   spineUrl: z.string().nullable(),
   productUrl: z.string().nullable(),
@@ -53,7 +61,6 @@ const lookupSchema = z.union([
   z.object({ action: z.literal('lookup') }).and(editionRefSchema),
 ]);
 const registerSchema = z.object({ action: z.literal('register') }).and(editionRefSchema);
-
 
 export const MAX_DETAIL_REFS = 20;
 const detailRefSchema = z.union([z.object({ isbn13: isbn13Schema }), editionRefSchema]);

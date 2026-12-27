@@ -6,7 +6,7 @@ const draft = (overrides = {}) => ({ ...toDraft(makeEntry(), null), ...overrides
 
 test('저장된 기록을 입력칸 값으로 바꾸고, 전체 쪽수가 없으면 서점 정보로 채운다', () => {
   expect(toDraft(makeEntry(), 999)).toEqual({
-    status: 'reading', rating: null, review: '', currentPage: '120', totalPages: '320', startedOn: '2026-12-01', finishedOn: '',
+    status: 'reading', genre: null, rating: null, review: '', currentPage: '120', totalPages: '320', startedOn: '2026-12-01', finishedOn: '',
   });
   expect(toDraft(makeEntry({ totalPages: null, currentPage: 0 }), 276)).toMatchObject({ currentPage: '', totalPages: '276' });
 });
@@ -20,7 +20,7 @@ test('상태를 바꾸면 날짜를 오늘로 채우되, 적어 둔 날짜는 �
 test('읽는 중인 책은 쪽수와 시작한 날을 저장하고, 다 읽은 날은 비운다', () => {
   expect(parseDraft(draft({ currentPage: '200' }), TODAY)).toEqual({
     ok: true,
-    changes: { status: 'reading', review: null, current_page: 200, total_pages: 320, started_on: '2026-12-01', finished_on: null },
+    changes: { status: 'reading', genre: null, review: null, current_page: 200, total_pages: 320, started_on: '2026-12-01', finished_on: null },
   });
 });
 
@@ -28,7 +28,7 @@ test('완독한 책은 별점과 독후감을 저장하고, 읽은 쪽수를 끝
   const finished = draft({ status: 'finished', rating: 4.5, review: ' 좋았다 \n', finishedOn: TODAY });
   expect(parseDraft(finished, TODAY)).toEqual({
     ok: true,
-    changes: { status: 'finished', rating: 4.5, review: '좋았다', current_page: 320, total_pages: 320, started_on: '2026-12-01', finished_on: TODAY },
+    changes: { status: 'finished', genre: null, rating: 4.5, review: '좋았다', current_page: 320, total_pages: 320, started_on: '2026-12-01', finished_on: TODAY },
   });
 });
 
@@ -36,8 +36,8 @@ test('언제 읽었는지 몰라도 완독으로 저장할 수 있다', () => {
   expect(parseDraft(draft({ status: 'finished', startedOn: '', finishedOn: '' }), TODAY)).toMatchObject({ ok: true, changes: { started_on: null, finished_on: null } });
 });
 
-test('읽고 싶은 책은 상태만 바꿔, 전에 쓴 기록을 지우지 않는다', () => {
-  expect(parseDraft(draft({ status: 'want', currentPage: '잘못' }), TODAY)).toEqual({ ok: true, changes: { status: 'want' } });
+test('읽고 싶은 책은 상태와 갈래만 바꿔, 전에 쓴 기록을 지우지 않는다', () => {
+  expect(parseDraft(draft({ status: 'want', genre: '문학', currentPage: '잘못' }), TODAY)).toEqual({ ok: true, changes: { status: 'want', genre: '문학' } });
 });
 
 test.each([

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { fromKdc } from './bookClass.ts';
 import type { Book } from './contract.ts';
 import { BookApiError } from './errors.ts';
 import { toIsbn13 } from './isbn.ts';
@@ -15,6 +16,8 @@ const docSchema = z.object({
   PAGE: z.string().nullish(),
   PUBLISH_PREDATE: z.string().nullish(),
   EBOOK_YN: z.string().nullish(),
+  KDC: z.string().nullish(),
+  EA_ADD_CODE: z.string().nullish(),
 });
 const responseSchema = z.object({ docs: z.array(z.unknown()) });
 const failureSchema = z.object({ ERR_CODE: z.string() });
@@ -35,6 +38,9 @@ function toBook(raw: unknown): Book | null {
     publishedOn: date ? `${date[1]}-${date[2]}-${date[3]}` : null,
     pages: Number(/\d+/.exec(doc.PAGE ?? '')?.[0] ?? 0) || null,
     format: doc.EBOOK_YN === 'Y' ? '전자책' : '종이책',
+    bookClass: fromKdc(doc.KDC, doc.EA_ADD_CODE),
+    lengthMm: null,
+    thicknessMm: null,
     // 표지 이미지의 이용 조건을 확인하지 못해 쓰지 않는다.
     coverUrl: null,
     spineUrl: null,

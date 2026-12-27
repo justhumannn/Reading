@@ -57,7 +57,7 @@ test('목록에 없는 표지는 이름을 붙여 담는다', async () => {
   await userEvent.press(await edition(/내 책의 표지가 여기 없어요/));
   await fireEvent.changeText(screen.getByLabelText('판본 이름'), '교보문고 리커버');
   await userEvent.press(addButton());
-  expect(addCustom).toHaveBeenCalledWith({ isbn13: ISBN, edition_label: '교보문고 리커버' }, 'finished');
+  expect(addCustom).toHaveBeenCalledWith({ isbn13: ISBN, edition_label: '교보문고 리커버' }, 'finished', '문학');
 });
 
 test('ISBN이 없는 책에는 직접 추가를 보여주지 않는다', async () => {

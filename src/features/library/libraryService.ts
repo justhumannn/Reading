@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 
 import type { BookInfo } from './bookInfo';
 import { ENTRY_COLUMNS, entryRowSchema, type LibraryEntry, type ReadingStatus } from './entry';
+import type { LibraryQuery } from './libraryFilter';
 import { type PhotoKind, removePhotos } from './photoService';
 import type { RecordChanges } from './recordDraft';
 
@@ -25,13 +26,22 @@ export async function fetchStatusCounts(): Promise<Record<ReadingStatus, number>
   return { finished, reading, want };
 }
 
-export async function fetchEntries(page: number): Promise<{ entries: LibraryEntry[]; hasMore: boolean }> {
+export type EntryPage = { entries: LibraryEntry[]; hasMore: boolean; total: number };
+
+/** 다 읽은 책은 나중에 읽은 순서로, 그 밖에는 최근에 고친 순서로 가져온다. */
+export async function fetchEntries(page: number, { status, genre, from, to }: LibraryQuery): Promise<EntryPage> {
   const start = page * PAGE_SIZE;
-  const { data, error } = await supabase.from('library_entries').select(ENTRY_COLUMNS)
-    .order('updated_at', { ascending: false }).order('id').range(start, start + PAGE_SIZE - 1);
+  let query = supabase.from('library_entries').select(ENTRY_COLUMNS, { count: 'exact' });
+  if (status) query = query.eq('status', status);
+  if (genre) query = genre === 'none' ? query.is('genre', null) : query.eq('genre', genre);
+  if (from) query = query.gte('finished_on', from);
+  if (to) query = query.lte('finished_on', to);
+  const { data, count, error } = await query
+    .order(status === 'finished' ? 'shelved_on' : 'updated_at', { ascending: false })
+    .order('created_at', { ascending: false }).order('id').range(start, start + PAGE_SIZE - 1);
   if (error) throw error;
   const entries = z.array(entryRowSchema).parse(data);
-  return { entries, hasMore: entries.length === PAGE_SIZE };
+  return { entries, hasMore: entries.length === PAGE_SIZE, total: count ?? entries.length };
 }
 
 export async function fetchEntry(id: string): Promise<LibraryEntry | null> {

@@ -10,6 +10,7 @@ import { confirm } from '@/lib/confirm';
 import { useLeaveGuard } from '@/lib/useLeaveGuard';
 
 import type { LibraryEntry, ReadingStatus } from './entry';
+import { GenreField } from './GenreField';
 import { removeEntry, updateRecord } from './libraryService';
 import { RatingInput } from './RatingInput';
 import { changeStatus, formatDateInput, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft, toLocalDate } from './recordDraft';
@@ -61,6 +62,7 @@ export function RecordForm({ entry, bookPages, onDone }: Props) {
         value={draft.status}
         onChange={(status: ReadingStatus) => edit(changeStatus(draft, status, toLocalDate(new Date())))}
       />
+      <GenreField value={draft.genre} onChange={(genre) => edit({ genre })} />
       {draft.status !== 'want' && <RecordFields draft={draft} onEdit={edit} />}
       <ErrorMessage message={(save.error ?? remove.error)?.message ?? null} />
       <Button label="저장" isBusy={save.isPending} disabled={remove.isPending} onPress={() => save.mutate(undefined, goBack)} />

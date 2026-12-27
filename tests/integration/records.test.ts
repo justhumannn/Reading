@@ -30,6 +30,15 @@ test('독서 기록을 고치면 그대로 남고, 남은 고칠 수 없다', as
   expect((await bob.from('library_entries').update({ rating: 1 }).eq('id', entryId).select('id')).data).toEqual([]);
 });
 
+test('갈래와 다 읽은 기간으로 거른다', async () => {
+  const idsBetween = async (genre: string, from: string, to: string) =>
+    (await alice.from('library_entries').select('id').eq('genre', genre).gte('finished_on', from).lte('finished_on', to).order('shelved_on')).data;
+  expect((await alice.from('library_entries').update({ genre: '문학' }).eq('id', entryId)).error).toBeNull();
+  expect(await idsBetween('문학', '2026-12-20', '2026-12-31')).toEqual([{ id: entryId }]);
+  expect(await idsBetween('문학', '2026-12-21', '2026-12-31')).toEqual([]);
+  expect(await idsBetween('역사', '2026-12-20', '2026-12-31')).toEqual([]);
+});
+
 test('DB도 말이 안 되는 기록은 거부한다', async () => {
   expect((await alice.from('library_entries').update({ rating: 4.3 }).eq('id', entryId)).error?.code).toBe('23514');
   expect((await alice.from('library_entries').update({ current_page: 500, total_pages: 320 }).eq('id', entryId)).error?.code).toBe('23514');

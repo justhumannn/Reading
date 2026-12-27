@@ -9,7 +9,7 @@ jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), re
 const from = supabase.from as jest.Mock;
 
 const row = {
-  id: 'entry-1', user_id: 'user-1', status: 'reading', rating: null, review: null, total_pages: 320, current_page: 120,
+  id: 'entry-1', user_id: 'user-1', status: 'reading', rating: null, review: null, genre: null, total_pages: 320, current_page: 120,
   started_on: '2026-12-01', finished_on: null, cover_photo_at: null, spine_photo_at: null,
   edition: { id: 'edition-1', source: 'yes24', source_item_id: '1', isbn13: '9791100000014', edition_label: null, title: null, author: null, publisher: null },
 };
@@ -17,21 +17,36 @@ const row = {
 /** 어떤 순서로 이어 불러도 마지막에 result를 돌려주는 쿼리. */
 function mockQuery(result: unknown) {
   const query: Record<string, jest.Mock> & { then?: unknown } = {};
-  ['select', 'order', 'range', 'eq', 'update', 'delete', 'single', 'maybeSingle'].forEach((name) => { query[name] = jest.fn(() => query); });
+  ['select', 'order', 'range', 'eq', 'is', 'gte', 'lte', 'update', 'delete', 'single', 'maybeSingle'].forEach((name) => { query[name] = jest.fn(() => query); });
   query.then = (resolve: (value: unknown) => void) => resolve(result);
   from.mockReturnValue(query);
   return query;
 }
 
+const EVERYTHING = { status: null, genre: null, from: null, to: null } as const;
+
 beforeEach(() => jest.resetAllMocks());
 
 test('최근에 고친 책부터 쪽 단위로 가져온다', async () => {
-  const query = mockQuery({ data: Array(20).fill(row), error: null });
-  const page = await fetchEntries(1);
-  expect(page).toEqual({ entries: Array(20).fill(makeEntry()), hasMore: true });
+  const query = mockQuery({ data: Array(20).fill(row), count: 45, error: null });
+  const page = await fetchEntries(1, EVERYTHING);
+  expect(page).toEqual({ entries: Array(20).fill(makeEntry()), hasMore: true, total: 45 });
+  expect(query.order!.mock.calls[0]).toEqual(['updated_at', { ascending: false }]);
+  expect(query.eq).not.toHaveBeenCalled();
   expect(query.range).toHaveBeenCalledWith(20, 39);
-  mockQuery({ data: [row], error: null });
-  expect((await fetchEntries(0)).hasMore).toBe(false);
+  mockQuery({ data: [row], count: 1, error: null });
+  expect((await fetchEntries(0, EVERYTHING)).hasMore).toBe(false);
+});
+
+test('고른 갈래와 기간의 다 읽은 책을 나중에 읽은 순서로 가져온다', async () => {
+  const query = mockQuery({ data: [], count: 0, error: null });
+  await fetchEntries(0, { status: 'finished', genre: '문학', from: '2026-01-01', to: '2026-12-31' });
+  expect(query.eq!.mock.calls).toEqual([['status', 'finished'], ['genre', '문학']]);
+  expect(query.gte).toHaveBeenCalledWith('finished_on', '2026-01-01');
+  expect(query.lte).toHaveBeenCalledWith('finished_on', '2026-12-31');
+  expect(query.order!.mock.calls[0]).toEqual(['shelved_on', { ascending: false }]);
+  await fetchEntries(0, { ...EVERYTHING, genre: 'none' });
+  expect(query.is).toHaveBeenCalledWith('genre', null);
 });
 
 test('책이 아무리 많아도 상태별 권수를 정확히 센다', async () => {
@@ -52,16 +67,16 @@ test('기록 하나를 가져오고, 없으면 null이다', async () => {
 
 test('기록을 고친다', async () => {
   const query = mockQuery({ data: { id: 'entry-1' }, error: null });
-  await updateRecord('entry-1', { status: 'want' });
-  expect(query.update).toHaveBeenCalledWith({ status: 'want' });
+  await updateRecord('entry-1', { status: 'want', genre: null });
+  expect(query.update).toHaveBeenCalledWith({ status: 'want', genre: null });
   expect(query.eq).toHaveBeenCalledWith('id', 'entry-1');
 });
 
 test('저장에 실패하거나 이미 지워진 기록이면 알려준다', async () => {
   mockQuery({ data: null, error: { code: '500' } });
-  await expect(updateRecord('entry-1', { status: 'want' })).rejects.toThrow(/저장하지 못했어요/);
+  await expect(updateRecord('entry-1', { status: 'want', genre: null })).rejects.toThrow(/저장하지 못했어요/);
   mockQuery({ data: null, error: null });
-  await expect(updateRecord('entry-1', { status: 'want' })).rejects.toThrow(/저장하지 못했어요/);
+  await expect(updateRecord('entry-1', { status: 'want', genre: null })).rejects.toThrow(/저장하지 못했어요/);
 });
 
 test('직접 등록한 책의 정보를 고친다', async () => {

@@ -6,7 +6,7 @@ import type { ReadingStatus } from '@/features/library/libraryService';
 import { supabase } from '@/lib/supabase';
 
 import {
-  type Book, type BookCategory, type BookErrorCode, type BookList, bookDetailsSchema, bookListSchema, type DetailRef, type EditionRef, errorCodeSchema, registeredEditionSchema,
+  type Book, type BookCategory, type BookClass, type BookErrorCode, type BookList, bookDetailsSchema, bookListSchema, type DetailRef, type EditionRef, errorCodeSchema, registeredEditionSchema,
 } from './contract';
 
 const MESSAGES: Record<BookErrorCode, string> = {
@@ -64,15 +64,16 @@ export async function fetchBookDetails(refs: DetailRef[]): Promise<(Book | null 
 }
 
 /** 새로 만든 기록의 id를 돌려준다. */
-async function insertEntry(editionId: string, status: ReadingStatus): Promise<string> {
-  const { data, error } = await supabase.from('library_entries').insert({ edition_id: editionId, status }).select('id').single();
+async function insertEntry(editionId: string, status: ReadingStatus, genre: BookClass | null): Promise<string> {
+  const { data, error } = await supabase.from('library_entries').insert({ edition_id: editionId, status, genre }).select('id').single();
   if (error) throw new Error(error.code === UNIQUE_VIOLATION ? '이미 서재에 담은 판본이에요.' : ADD_FAILED_MESSAGE);
   return data.id;
 }
 
-export async function addToLibrary({ source, sourceItemId }: Book, status: ReadingStatus): Promise<string> {
+/** 갈래는 서점 분류로 어림해 채우고, 기록 화면에서 바꿀 수 있다. */
+export async function addToLibrary({ source, sourceItemId, bookClass }: Book, status: ReadingStatus): Promise<string> {
   const { editionId } = await callBooks({ action: 'register', source, sourceItemId }, registeredEditionSchema);
-  return insertEntry(editionId, status);
+  return insertEntry(editionId, status, bookClass);
 }
 
 /** 서점 목록에 없는 표지는 판본 이름으로, 아예 없는 책은 제목으로 구별한다. */
@@ -91,13 +92,13 @@ function parseCustomEdition(edition: CustomEdition) {
 }
 
 /** 서점에 없는 판본(다른 서점의 리커버, 독립출판 등)을 나만 보는 판본으로 만들어 담는다. */
-export async function addCustomEditionToLibrary(edition: CustomEdition, status: ReadingStatus): Promise<string> {
+export async function addCustomEditionToLibrary(edition: CustomEdition, status: ReadingStatus, genre: BookClass | null = null): Promise<string> {
   const fields = parseCustomEdition(edition);
   const { data, error } = await supabase.from('book_editions')
     .insert({ source: 'user', ...fields }).select('id').single();
   if (error) throw new Error(ADD_FAILED_MESSAGE);
   try {
-    return await insertEntry(data.id, status);
+    return await insertEntry(data.id, status, genre);
   } catch (entryError) {
     await supabase.from('book_editions').delete().eq('id', data.id);
     throw entryError;

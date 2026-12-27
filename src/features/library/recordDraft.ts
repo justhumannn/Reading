@@ -1,8 +1,11 @@
+import type { BookClass } from '@/theme';
+
 import type { LibraryEntry, ReadingStatus } from './entry';
 
 /** 입력칸에 적힌 그대로의 값. */
 export type RecordDraft = {
   status: ReadingStatus;
+  genre: BookClass | null;
   rating: number | null;
   review: string;
   currentPage: string;
@@ -13,6 +16,7 @@ export type RecordDraft = {
 
 export type RecordChanges = {
   status: ReadingStatus;
+  genre: BookClass | null;
   rating?: number | null;
   review?: string | null;
   current_page?: number;
@@ -26,11 +30,14 @@ type ParseResult = { ok: true; changes: RecordChanges } | { ok: false; message: 
 export const MAX_REVIEW_LENGTH = 10_000;
 const MAX_PAGES = 100_000;
 
+export const DATE_FORMAT_HINT = '2026-01-31처럼 적어 주세요.';
+
 class DraftError extends Error {}
 
 export function toDraft(entry: LibraryEntry, bookPages: number | null): RecordDraft {
   return {
     status: entry.status,
+    genre: entry.genre,
     rating: entry.rating,
     review: entry.review ?? '',
     currentPage: entry.currentPage > 0 ? String(entry.currentPage) : '',
@@ -64,11 +71,14 @@ function parsePages(value: string, name: string, min: number): number | null {
   return pages;
 }
 
+export function isRealDate(value: string): boolean {
+  const date = new Date(`${value}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
 function parseDate(value: string, name: string, today: string): string | null {
   if (value === '') return null;
-  const date = new Date(`${value}T00:00:00Z`);
-  const isReal = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-  if (!isReal) throw new DraftError(`${name}을 2026-01-31처럼 적어 주세요.`);
+  if (!isRealDate(value)) throw new DraftError(`${name}을 ${DATE_FORMAT_HINT}`);
   if (value > today) throw new DraftError(`${name}이 아직 오지 않은 날짜예요.`);
   return value;
 }
@@ -78,11 +88,12 @@ function parseDate(value: string, name: string, today: string): string | null {
  * 다만 다시 읽기 시작한 책의 다 읽은 날은 비운다. 새로 적을 시작한 날보다 빠를 수 있어서다.
  */
 function toChanges(draft: RecordDraft, today: string): RecordChanges {
-  if (draft.status === 'want') return { status: 'want' };
+  const { status, genre } = draft;
+  if (status === 'want') return { status, genre };
 
   const totalPages = parsePages(draft.totalPages, '전체 쪽수', 1);
   const currentPage = parsePages(draft.currentPage, '읽은 쪽수', 0) ?? 0;
-  const isFinished = draft.status === 'finished';
+  const isFinished = status === 'finished';
   if (!isFinished && totalPages !== null && currentPage > totalPages) throw new DraftError('읽은 쪽수가 전체 쪽수보다 많아요.');
 
   const startedOn = parseDate(draft.startedOn, '시작한 날', today);
@@ -93,7 +104,8 @@ function toChanges(draft: RecordDraft, today: string): RecordChanges {
   if (review.length > MAX_REVIEW_LENGTH) throw new DraftError('독후감은 10,000자까지 쓸 수 있어요.');
 
   return {
-    status: draft.status,
+    status,
+    genre,
     ...(isFinished ? { rating: draft.rating } : {}),
     review: review || null,
     current_page: isFinished ? totalPages ?? currentPage : currentPage,

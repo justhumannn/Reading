@@ -43,7 +43,7 @@ export function EditionPicker({ list: { items: books, isComplete }, target, onRe
   const isCustom = selectedKey === CUSTOM && isbn13 !== null;
 
   const handleAdd = () => {
-    if (isCustom) add(() => addCustomEditionToLibrary({ isbn13, edition_label: customLabel }, status));
+    if (isCustom) add(() => addCustomEditionToLibrary({ isbn13, edition_label: customLabel }, status, books[0]?.bookClass));
     else if (selectedBook) add(() => addToLibrary(selectedBook, status));
   };
 

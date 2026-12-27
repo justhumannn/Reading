@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { fromStoreCategory } from './bookClass.ts';
 import { type Book, type BookCategory, MAX_PAGE } from './contract.ts';
 import { BookApiError } from './errors.ts';
 import { toIsbn13 } from './isbn.ts';
@@ -18,6 +19,10 @@ const itemSchema = z.object({
   isbn13: z.string().nullish(),
   publishDate: z.string().nullish(),
   pages: z.number().nullish(),
+  goodsSortNm: z.string().nullish(),
+  // 가로, 세로, 두께 순서의 mm 값. 이름과 달리 height가 두께다.
+  length: z.number().nullish(),
+  height: z.number().nullish(),
   cover: z.string().nullish(),
   sideCover: z.string().nullish(),
   link: z.string().nullish(),
@@ -42,6 +47,8 @@ function toIsoDate(value: string): string | null {
   return date ? `${date[1]}-${date[2]}-${date[3]}` : null;
 }
 
+const toPositive = (value: number | null | undefined) => (value && value > 0 ? value : null);
+
 function toBook(raw: unknown): Book | null {
   const parsed = itemSchema.safeParse(raw);
   if (!parsed.success) return null;
@@ -55,8 +62,11 @@ function toBook(raw: unknown): Book | null {
     author: item.author ?? '',
     publisher: item.publisher ?? '',
     publishedOn: toIsoDate(item.publishDate ?? ''),
-    pages: item.pages && item.pages > 0 ? item.pages : null,
+    pages: toPositive(item.pages),
     format: item.goodsType ?? '',
+    bookClass: fromStoreCategory(item.goodsSortNm),
+    lengthMm: toPositive(item.length),
+    thicknessMm: toPositive(item.height),
     coverUrl: isAdult ? null : toYes24Url(item.cover),
     spineUrl: isAdult ? null : toYes24Url(item.sideCover),
     productUrl: toYes24Url(item.link),

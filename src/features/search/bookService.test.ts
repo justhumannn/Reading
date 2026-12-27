@@ -66,7 +66,7 @@ describe('서재에 담기', () => {
     invoke.mockResolvedValue(respond({ editionId: 'e1' }));
     expect(await addToLibrary(makeBook(), 'reading')).toBe('entry-1');
     expect(invoke).toHaveBeenCalledWith('books', { body: { action: 'register', source: 'yes24', sourceItemId: '1' } });
-    expect(insert).toHaveBeenCalledWith({ edition_id: 'e1', status: 'reading' });
+    expect(insert).toHaveBeenCalledWith({ edition_id: 'e1', status: 'reading', genre: '문학' });
   });
 
   test('이미 담은 판본이면 알려준다', async () => {
