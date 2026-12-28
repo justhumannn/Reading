@@ -14,7 +14,8 @@ jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('./accountService', () => ({ giveConsent: jest.fn(), deleteAccount: jest.fn(), fetchConsents: jest.fn(), withdrawLocationConsent: jest.fn() }));
 
 const onOpenDocument = jest.fn();
-const press = async (name: string) => userEvent.press(await screen.findByRole('button', { name }));
+// 동의 상태를 받기 전에는 꺼져 있는 단추가 있으므로, 누를 수 있을 때까지 기다린다.
+const press = async (name: string) => userEvent.press(await screen.findByRole('button', { name, disabled: false }));
 const open = () => renderWithQuery(<AccountScreen email="reader@example.com" onOpenDocument={onOpenDocument} />);
 
 beforeEach(() => {

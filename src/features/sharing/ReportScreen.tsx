@@ -62,7 +62,7 @@ export function ReportScreen({ entryId, title, onClose }: Props) {
             )}
             <ErrorMessage message={(report.error ?? block.error)?.message ?? null} />
             <Button variant="plain" label="이 사람이 놓은 책 모두 보지 않기" isBusy={block.isPending} disabled={report.isPending} onPress={sendBlock} />
-            <Text style={placeStyles.hint}>신고와 차단은 상대에게 알리지 않아요. 차단은 ‘장소 둘러보기’에서 풀 수 있어요.</Text>
+            <Text style={placeStyles.hint}>신고와 차단은 상대에게 알리지 않아요. 차단은 ‘장소’에서 풀 수 있어요.</Text>
             <Button variant="plain" label="닫기" disabled={isBusy} onPress={close} />
           </ScrollView>
         </SafeAreaView>

@@ -7,7 +7,7 @@ export default function ScanRoute() {
   return (
     <ScanScreen
       onScanned={(isbn13) => router.replace({ pathname: '/editions', params: { isbn13 } })}
-      onTypeInstead={() => (router.canGoBack() ? router.back() : router.replace('/search'))}
+      onTypeInstead={() => router.dismissTo('/search')}
     />
   );
 }

@@ -1,8 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
-import { Image, useWindowDimensions } from 'react-native';
-
 import { fetchBookDetails } from '@/features/search/bookService';
 import { makeBook } from '@/features/search/testBooks';
 
@@ -13,7 +11,6 @@ import { fetchPhotoUrls } from './photoService';
 import { customEdition, makeEntry } from './testEntries';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('@/features/search/bookService', () => ({ fetchBookDetails: jest.fn() }));
 jest.mock('./libraryService', () => ({ fetchStatusCounts: jest.fn(), fetchEntries: jest.fn() }));
 jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), fetchPhotoUrls: jest.fn() }));
@@ -24,8 +21,7 @@ const entries = jest.mocked(fetchEntries);
 const counts = (finished = 0, reading = 0) => ({ finished, reading, want: 0 });
 const toPage = (items: LibraryEntry[], hasMore = false, total = items.length) => ({ entries: items, hasMore, total });
 const EVERYTHING = { status: null, genre: null, from: null, to: null };
-const mockFontScale = (fontScale: number) => jest.mocked(useWindowDimensions).mockReturnValue({ width: 375, height: 812, scale: 2, fontScale });
-const props = { onFindBook: jest.fn(), onBrowsePlaces: jest.fn(), onOpenAccount: jest.fn(), onOpenEntry: jest.fn() };
+const props = { onOpenEntry: jest.fn() };
 
 async function renderLibrary() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -35,7 +31,6 @@ async function renderLibrary() {
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.resetAllMocks();
-  mockFontScale(1);
   entries.mockResolvedValue(toPage([]));
   jest.mocked(fetchBookDetails).mockResolvedValue([makeBook()]);
 });
@@ -43,23 +38,19 @@ beforeEach(() => {
 test('책이 없으면 빈 서재를 안내한다', async () => {
   fetchCounts.mockResolvedValue(counts());
   await renderLibrary();
-  expect(await screen.findByText('아직 쌓은 책이 없어요')).toBeOnTheScreen();
-  expect(screen.queryAllByTestId(/^book-spine/, { includeHiddenElements: true })).toHaveLength(0);
+  expect(await screen.findByText('아직 담은 책이 없어요')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('radio', { name: '읽는 중 0' }));
+  expect(await screen.findByText('지금 읽는 책이 없어요')).toBeOnTheScreen();
 });
 
-test('책이 놓인 장소를 둘러보러 간다', async () => {
-  fetchCounts.mockResolvedValue(counts());
-  await renderLibrary();
-  await userEvent.press(screen.getByRole('button', { name: '장소 둘러보기' }));
-  expect(props.onBrowsePlaces).toHaveBeenCalled();
-});
-
-test('상태별 권수를 보여준다', async () => {
+test('상태별 권수를 보여주고, 고른 상태의 책만 보여준다', async () => {
   fetchCounts.mockResolvedValue(counts(2, 1));
   await renderLibrary();
-  expect(await screen.findByLabelText('완독 2권')).toBeOnTheScreen();
-  expect(screen.getByLabelText('읽는 중 1권')).toBeOnTheScreen();
-  expect(screen.getByLabelText('읽고 싶음 0권')).toBeOnTheScreen();
+  expect(await screen.findByRole('radio', { name: '전체 3' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: '읽는 중 1' })).toBeOnTheScreen();
+  expect(screen.getByRole('radio', { name: '읽고 싶음 0' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('radio', { name: '완독 2' }));
+  expect(entries).toHaveBeenLastCalledWith(0, { ...EVERYTHING, status: 'finished' });
 });
 
 test('불러오지 못하면 다시 시도할 수 있다', async () => {
@@ -67,21 +58,7 @@ test('불러오지 못하면 다시 시도할 수 있다', async () => {
   await renderLibrary();
   expect(await screen.findByRole('alert')).toHaveTextContent('서재를 불러오지 못했어요.');
   await userEvent.press(screen.getByRole('button', { name: '다시 시도' }));
-  expect(await screen.findByLabelText('완독 1권')).toBeOnTheScreen();
-});
-
-test('내 계정을 연다', async () => {
-  fetchCounts.mockResolvedValue(counts());
-  await renderLibrary();
-  await userEvent.press(await screen.findByRole('button', { name: '내 계정' }));
-  expect(props.onOpenAccount).toHaveBeenCalled();
-});
-
-test('책 찾기 화면을 열 수 있다', async () => {
-  fetchCounts.mockResolvedValue(counts());
-  await renderLibrary();
-  await userEvent.press(await screen.findByRole('button', { name: '책 찾기' }));
-  expect(props.onFindBook).toHaveBeenCalled();
+  expect(await screen.findByRole('radio', { name: '완독 1' })).toBeOnTheScreen();
 });
 
 describe('책 목록', () => {
@@ -146,9 +123,9 @@ describe('거르기', () => {
     await press('radio', '올해');
     const year = new Date().getFullYear();
     expect(entries).toHaveBeenLastCalledWith(0, { status: 'finished', genre: '문학', from: `${year}-01-01`, to: `${year}-12-31` });
-    expect(await screen.findByText('문학, 올해: 7권')).toBeOnTheScreen();
+    expect(await screen.findByText('문학, 완독, 올해: 7권')).toBeOnTheScreen();
     await press('button', '모두 보기');
-    expect(screen.queryByText(/^문학, 올해/)).toBeNull();
+    expect(screen.queryByText(/^문학, 완독/)).toBeNull();
     expect(screen.getByRole('radio', { name: '문학' })).not.toBeChecked();
   });
 
@@ -170,62 +147,17 @@ describe('거르기', () => {
     await press('button', '거르기');
     await press('radio', '종교');
     expect(await screen.findByText('조건에 맞는 책이 없어요')).toBeOnTheScreen();
-    expect(screen.queryByText('아직 쌓은 책이 없어요')).toBeNull();
-  });
-});
-
-describe('책 탑', () => {
-  const finished = makeEntry({ status: 'finished', rating: 4.5, genre: '문학' });
-  const showTower = async () => userEvent.press(await screen.findByRole('radio', { name: '책 탑' }));
-  const mockImageSize = (width: number, height: number) => jest.spyOn(Image, 'getSize').mockImplementation(((_: string, done: (width: number, height: number) => void) => done(width, height)) as never);
-
-  beforeEach(() => {
-    fetchCounts.mockResolvedValue(counts(1));
-    entries.mockResolvedValue(toPage([finished]));
-    jest.mocked(fetchBookDetails).mockResolvedValue([makeBook({ spineUrl: 'https://image.yes24.com/goods/1/SIDE/L' })]);
+    expect(screen.queryByText('아직 담은 책이 없어요')).toBeNull();
   });
 
-  test('다 읽은 책만 쌓고, 누르면 그 책을 연다', async () => {
-    mockImageSize(40, 400);
+  test('조건을 풀어도 고른 상태는 그대로 두고, 읽는 중인 책에는 기간을 묻지 않는다', async () => {
     await renderLibrary();
-    await showTower();
-    expect(entries).toHaveBeenLastCalledWith(0, { ...EVERYTHING, status: 'finished' });
-    await userEvent.press(await screen.findByRole('button', { name: '밤의 서재, 모의 저자, 문학, 완독, 별점 4.5' }));
-    expect(props.onOpenEntry).toHaveBeenCalledWith('entry-1');
-    expect(await screen.findByTestId('spine-photo')).toHaveProp('source', { uri: 'https://image.yes24.com/goods/1/SIDE/L' });
-    expect(screen.getByRole('link', { name: '책 정보 제공: 예스24' })).toBeOnTheScreen();
-  });
-
-  test('서점에 책등 사진이 없으면 갈래와 제목을 적은 책등을 그린다', async () => {
-    mockImageSize(280, 400);
-    await renderLibrary();
-    await showTower();
-    expect(await screen.findByText('밤의 서재')).toBeOnTheScreen();
-    expect(screen.getByText('문학')).toBeOnTheScreen();
-    expect(screen.queryByTestId('spine-photo')).toBeNull();
-  });
-
-  test('글자를 크게 쓰면 갈래 이름을 빼서 제목 자리를 남긴다', async () => {
-    mockImageSize(280, 400);
-    mockFontScale(2);
-    await renderLibrary();
-    await showTower();
-    expect(await screen.findByText('밤의 서재')).toBeOnTheScreen();
-    expect(screen.queryByText('문학')).toBeNull();
-  });
-
-  test('사진을 불러오지 못해도 제목은 보인다', async () => {
-    mockImageSize(40, 400);
-    await renderLibrary();
-    await showTower();
-    await fireEvent(await screen.findByTestId('spine-photo'), 'error');
-    expect(await screen.findByText('밤의 서재')).toBeOnTheScreen();
-  });
-
-  test('다 읽은 책이 없으면 책이 놓일 자리를 보여준다', async () => {
-    entries.mockImplementation(async (_, { status }) => toPage(status ? [] : [makeEntry()]));
-    await renderLibrary();
-    await showTower();
-    expect(await screen.findByText('아직 쌓은 책이 없어요')).toBeOnTheScreen();
+    await press('button', '거르기');
+    await press('radio', '읽는 중 1');
+    expect(screen.queryByRole('radio', { name: '올해' })).toBeNull();
+    await press('radio', '문학');
+    await press('button', '모두 보기');
+    expect(entries).toHaveBeenCalledWith(0, { ...EVERYTHING, status: 'reading' });
+    expect(screen.getByRole('radio', { name: '읽는 중 1' })).toBeChecked();
   });
 });

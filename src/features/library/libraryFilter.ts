@@ -2,17 +2,15 @@ import { type BookClass, bookClasses } from '@/theme';
 
 import type { ReadingStatus } from './entry';
 import { DATE_FORMAT_HINT, isRealDate } from './recordDraft';
-import { STATUS_LABELS } from './statusLabels';
 
-export type LibraryView = 'covers' | 'tower';
 export type GenreFilter = BookClass | 'none';
 export type Period = 'all' | 'month' | 'year' | 'lastYear' | 'custom';
 
 /** 화면에서 고른 그대로의 값. from과 to는 직접 정한 기간의 입력칸이다. */
 export type LibraryFilter = { status: ReadingStatus | 'all'; genre: GenreFilter | 'all'; period: Period; from: string; to: string };
 
-/** 서버에 묻는 조건. null이면 따지지 않는다. */
-export type LibraryQuery = { status: ReadingStatus | null; genre: GenreFilter | null; from: string | null; to: string | null };
+/** 서버에 묻는 조건. null이면 따지지 않는다. hasReview는 독후감을 쓴 책만 찾는다. */
+export type LibraryQuery = { status: ReadingStatus | null; genre: GenreFilter | null; from: string | null; to: string | null; hasReview?: true };
 
 export const NO_FILTER: LibraryFilter = { status: 'all', genre: 'all', period: 'all', from: '', to: '' };
 
@@ -45,23 +43,26 @@ function resolvePeriod(filter: LibraryFilter, today: string): Range {
   }
 }
 
-/** 탑에는 다 읽은 책만 쌓이고, 기간은 다 읽은 날로 따진다. */
-export function resolveFilter(filter: LibraryFilter, view: LibraryView, today: string): { query: LibraryQuery; error: string | null } {
-  const { from, to, error } = resolvePeriod(filter, today);
-  const isFinishedOnly = view === 'tower' || from !== null || to !== null;
-  const status = isFinishedOnly ? 'finished' : filter.status === 'all' ? null : filter.status;
+/** 기간은 다 읽은 날로 따지므로, 아직 다 읽지 않은 책을 볼 때는 고를 수 없다. */
+export const canChoosePeriod = ({ status }: LibraryFilter): boolean => status === 'all' || status === 'finished';
+
+export function resolveFilter(filter: LibraryFilter, today: string): { query: LibraryQuery; error: string | null } {
+  const { from, to, error } = canChoosePeriod(filter) ? resolvePeriod(filter, today) : { from: null, to: null, error: null };
+  const hasPeriod = from !== null || to !== null;
+  const status = hasPeriod ? 'finished' : filter.status === 'all' ? null : filter.status;
   return { query: { status, genre: filter.genre === 'all' ? null : filter.genre, from, to }, error };
 }
 
-function describePeriod({ from, to }: LibraryQuery, period: Period): string | null {
+/** 걸어 둔 기간. 전체 기간이면 null이다. */
+export function describePeriod({ from, to }: LibraryQuery, period: Period): string | null {
   if (!from && !to) return null;
   if (period !== 'custom') return PERIOD_LABELS.find(([value]) => value === period)?.[1] ?? null;
   return [from && `${from}부터`, to && `${to}까지`].filter(Boolean).join(' ');
 }
 
-/** 걸어 둔 조건. 아무것도 걸지 않았으면 null이다. */
+/** 걸어 둔 갈래와 기간. 아무것도 걸지 않았으면 null이다. 읽기 상태는 화면 위에 보이므로, 기간 때문에 완독만 남았을 때만 적는다. */
 export function describeFilter(query: LibraryQuery, filter: LibraryFilter): string | null {
-  const status = filter.status !== 'all' && query.status === filter.status ? STATUS_LABELS.find(([value]) => value === query.status)?.[1] : null;
   const genre = query.genre === 'none' ? '갈래 없음' : query.genre && bookClasses[query.genre].label;
-  return [status, genre, describePeriod(query, filter.period)].filter(Boolean).join(', ') || null;
+  const period = describePeriod(query, filter.period);
+  return [genre, period && filter.status === 'all' && '완독', period].filter(Boolean).join(', ') || null;
 }

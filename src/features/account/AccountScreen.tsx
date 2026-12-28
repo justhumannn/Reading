@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { ExternalLink } from '@/components/ExternalLink';
+import { ScreenTitle } from '@/components/ScreenTitle';
 import { signOut } from '@/features/auth/authService';
 import { DOCUMENT_VERSIONS, DOCUMENTS, type LegalDocumentId } from '@/features/legal/documents';
 import { OPERATOR } from '@/features/legal/operator';
@@ -28,8 +29,9 @@ export function AccountScreen({ email, onOpenDocument }: Props) {
     },
   });
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.screen}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
+        <ScreenTitle>설정</ScreenTitle>
         <Section title="로그인">
           <Text selectable style={styles.body}>{email}</Text>
           <Button variant="plain" label="로그아웃" isBusy={leave.isPending} onPress={() => leave.mutate()} />
@@ -79,7 +81,7 @@ function LocationConsent() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.shelf },
-  content: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 32, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
+  content: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 32, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 },
   section: { gap: 8 },
   title: { color: colors.ink, fontFamily: fonts.heading, fontSize: 24, lineHeight: 34 },
   // 버튼은 안쪽 여백만큼 당기고, 글은 그만큼 다시 밀어 왼쪽을 맞춘다.

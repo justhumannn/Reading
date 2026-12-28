@@ -32,13 +32,15 @@ export async function fetchStatusCounts(): Promise<Record<ReadingStatus, number>
 export type EntryPage = { entries: LibraryEntry[]; hasMore: boolean; total: number };
 
 /** 다 읽은 책은 나중에 읽은 순서로, 그 밖에는 최근에 고친 순서로 가져온다. */
-export async function fetchEntries(page: number, { status, genre, from, to }: LibraryQuery): Promise<EntryPage> {
+export async function fetchEntries(page: number, { status, genre, from, to, hasReview }: LibraryQuery): Promise<EntryPage> {
   const start = page * PAGE_SIZE;
   let query = supabase.from('library_entries').select(ENTRY_COLUMNS, { count: 'exact' });
   if (status) query = query.eq('status', status);
   if (genre) query = genre === 'none' ? query.is('genre', null) : query.eq('genre', genre);
   if (from) query = query.gte('finished_on', from);
   if (to) query = query.lte('finished_on', to);
+  // 읽고 싶은 책으로 되돌리면 독후감은 남지만 기록 화면에서 보이지 않으므로, 여기서도 뺀다.
+  if (hasReview) query = query.not('review', 'is', null).neq('status', 'want');
   const { data, count, error } = await query
     .order(status === 'finished' ? 'shelved_on' : 'updated_at', { ascending: false })
     .order('created_at', { ascending: false }).order('id').range(start, start + PAGE_SIZE - 1);

@@ -1,23 +1,22 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { BookSummary, describeBook, ProductLink, type SummaryBook } from '@/features/search/BookSummary';
+import { BookSummary, ProductLink, type SummaryBook } from '@/features/search/BookSummary';
 
-import { describeRecord } from './describeRecord';
+import { describeEntry, describeRecord } from './describeRecord';
 import type { LibraryEntry } from './entry';
 
 const COVER_WIDTH = 64;
 
 export function EntryRow({ entry, book, onPress }: { entry: LibraryEntry; book: SummaryBook; onPress: () => void }) {
-  const record = describeRecord(entry);
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${describeBook({ ...book, publishedOn: null, pages: null })}, ${record}`}
+        accessibilityLabel={describeEntry(entry, book)}
         onPress={onPress}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <BookSummary key={book.coverUrl} book={{ ...book, publishedOn: null, pages: null }} coverWidth={COVER_WIDTH} note={record} />
+        <BookSummary key={book.coverUrl} book={{ ...book, publishedOn: null, pages: null }} coverWidth={COVER_WIDTH} note={describeRecord(entry)} />
       </Pressable>
       <ProductLink book={book} />
     </View>

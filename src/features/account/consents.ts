@@ -19,7 +19,7 @@ export async function hasLocationConsent(client: QueryClient): Promise<boolean> 
 export async function askLocationConsent(client: QueryClient): Promise<boolean> {
   const isAgreed = await confirm({
     title: '위치기반서비스 이용약관에 동의할까요?',
-    message: '지금 위치는 주변 장소를 찾고 지도를 열 때만 서버에 보내고 저장하지 않아요. 지도에서 보는 곳은 카카오에 전해져요. 약관은 ‘내 계정’에서 읽고, 동의도 거기서 거둘 수 있어요.',
+    message: '지금 위치는 주변 장소를 찾고 지도를 열 때만 서버에 보내고 저장하지 않아요. 지도에서 보는 곳은 카카오에 전해져요. 약관은 ‘설정’에서 읽고, 동의도 거기서 거둘 수 있어요.',
     confirmLabel: '동의하기',
     isDestructive: false,
   });

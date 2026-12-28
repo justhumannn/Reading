@@ -29,7 +29,7 @@ export function EntryScreen({ entryId, onDone, onEditInfo }: Props) {
           ) : entry === null ? (
             <>
               <Text accessibilityRole="header" style={styles.title}>서재에 없는 책이에요</Text>
-              <Button label="서재로 가기" onPress={onDone} />
+              <Button label="돌아가기" onPress={onDone} />
             </>
           ) : isFetching ? (
             <ActivityIndicator accessibilityLabel="기록을 불러오는 중" color={colors.ink} />

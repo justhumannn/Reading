@@ -50,16 +50,14 @@ function RootNavigator() {
   return (
     <Stack screenOptions={screenOptions}>
       <Stack.Protected guard={isReady}>
-        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ title: '홈', headerShown: false }} />
         <Stack.Screen name="search" options={{ title: '책 찾기' }} />
         <Stack.Screen name="scan" options={{ title: '바코드로 찾기' }} />
         <Stack.Screen name="editions" options={{ title: '판본 고르기' }} />
         <Stack.Screen name="register" options={{ title: '직접 등록하기' }} />
         <Stack.Screen name="entry/[id]" options={{ title: '독서 기록' }} />
         <Stack.Screen name="edit-book/[id]" options={{ title: '책 정보 고치기' }} />
-        <Stack.Screen name="places" options={{ title: '장소 둘러보기' }} />
         <Stack.Screen name="place/[id]" options={{ title: '이곳에서 읽은 책' }} />
-        <Stack.Screen name="account" options={{ title: '내 계정' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedIn' && !isReady}>
         <Stack.Screen name="consent" options={{ headerShown: false }} />

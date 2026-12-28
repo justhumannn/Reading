@@ -101,6 +101,7 @@ ipconfig getifaddr en0           # 예: 192.168.0.10 → http://192.168.0.10:543
 
 ```
 src/app/         화면 경로 (로그인 여부에 따라 접근을 막음)
+src/app/(tabs)/  아래 탭 화면 (홈, 서재, 장소, 기록, 설정)
 src/features/    기능별 화면과 로직 (account, auth, legal, library, places, search, sharing)
 src/components/  공용 UI
 src/lib/         Supabase 연결, 환경 변수, 보안 저장소

@@ -1,14 +1,13 @@
 import { useRouter } from 'expo-router';
 
-import { LibraryScreen } from '@/features/library/LibraryScreen';
+import { HomeScreen } from '@/features/library/HomeScreen';
 
-export default function LibraryRoute() {
+export default function HomeRoute() {
   const router = useRouter();
   return (
-    <LibraryScreen
+    <HomeScreen
       onFindBook={() => router.push('/search')}
-      onBrowsePlaces={() => router.push('/places')}
-      onOpenAccount={() => router.push('/account')}
+      onScan={() => router.push('/scan')}
       onOpenEntry={(id) => router.push({ pathname: '/entry/[id]', params: { id } })}
     />
   );

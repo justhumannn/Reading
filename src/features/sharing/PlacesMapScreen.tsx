@@ -1,10 +1,11 @@
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { ScreenTitle } from '@/components/ScreenTitle';
 import { LocateButton } from '@/features/places/LocateButton';
 import { MapNotice } from '@/features/places/PinMap';
 import { PLACE_CREDIT } from '@/features/places/place';
@@ -17,7 +18,6 @@ import { PlacesMap } from './PlacesMap';
 import { type Bounds, describeSharedPlace, MAX_SHARED_PLACES, type SharedPlace } from './sharedPlace';
 import { fetchSharedPlaces } from './sharingService';
 
-const MAP_HEIGHT_RATIO = 0.45;
 const NO_PLACES: SharedPlace[] = [];
 
 function describeResult(count: number): string {
@@ -27,7 +27,6 @@ function describeResult(count: number): string {
 
 /** 사람들이 읽은 책을 놓아 둔 장소를 지도와 목록으로 둘러본다. */
 export function PlacesMapScreen({ onOpenPlace }: { onOpenPlace: (placeId: string) => void }) {
-  const mapHeight = useWindowDimensions().height * MAP_HEIGHT_RATIO;
   const location = useCurrentCoords('map');
   const [bounds, setBounds] = useState<Bounds | null>(null);
   // 지도를 움직이는 동안 핀이 깜빡이지 않도록, 새 결과가 올 때까지 전의 것을 보여준다.
@@ -38,42 +37,45 @@ export function PlacesMapScreen({ onOpenPlace }: { onOpenPlace: (placeId: string
   });
   const isWaiting = location.isLocating && !location.coords && !bounds;
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={placeStyles.screen}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={placeStyles.screen}>
+      <View style={styles.title}><ScreenTitle>장소</ScreenTitle></View>
       {/* 지도를 움직이는 손짓과 목록을 넘기는 손짓이 섞이지 않도록 지도는 목록 밖에 둔다. */}
-      <View style={{ height: mapHeight }}>
+      <View style={styles.map}>
         {isWaiting
           ? <MapNotice text="지금 위치를 찾는 중이에요." />
           : <PlacesMap key={location.turn} start={location.coords} places={places ?? NO_PLACES} onView={setBounds} onPick={onOpenPlace} />}
       </View>
-      <FlatList
-        testID="shared-places"
-        data={places ?? NO_PLACES}
-        keyExtractor={({ id }) => id}
-        contentContainerStyle={placeStyles.content}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            {places && !isError && <Text accessibilityLiveRegion="polite" style={styles.result}>{describeResult(places.length)}</Text>}
-            <View style={styles.links}>
-              <LocateButton label="내 주변 보기" error={location.error} isBusy={location.isLocating} onLocate={location.locate} />
+      <View style={styles.list}>
+        <FlatList
+          testID="shared-places"
+          data={places ?? NO_PLACES}
+          keyExtractor={({ id }) => id}
+          contentContainerStyle={placeStyles.content}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              {places && !isError && <Text accessibilityLiveRegion="polite" style={styles.result}>{describeResult(places.length)}</Text>}
+              <View style={styles.links}>
+                <LocateButton label="내 주변 보기" error={location.error} isBusy={location.isLocating} onLocate={location.locate} />
+              </View>
             </View>
-          </View>
-        }
-        renderItem={({ item }) => <PlaceRow place={item} onPress={() => onOpenPlace(item.id)} />}
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {isFetching && !places && <ActivityIndicator accessibilityLabel="장소를 찾는 중" color={colors.ink} />}
-            {isError && !isFetching && (
-              <>
-                <ErrorMessage message="책이 놓인 장소를 불러오지 못했어요." />
-                <Button variant="plain" label="다시 시도" onPress={() => refetch()} />
-              </>
-            )}
-            <BlockedSharers />
-            <Text style={placeStyles.hint}>지도에서 보는 곳은 카카오에 전해져요.</Text>
-            <Text style={placeStyles.credit}>{PLACE_CREDIT}</Text>
-          </View>
-        }
-      />
+          }
+          renderItem={({ item }) => <PlaceRow place={item} onPress={() => onOpenPlace(item.id)} />}
+          ListFooterComponent={
+            <View style={styles.footer}>
+              {isFetching && !places && <ActivityIndicator accessibilityLabel="장소를 찾는 중" color={colors.ink} />}
+              {isError && !isFetching && (
+                <>
+                  <ErrorMessage message="책이 놓인 장소를 불러오지 못했어요." />
+                  <Button variant="plain" label="다시 시도" onPress={() => refetch()} />
+                </>
+              )}
+              <BlockedSharers />
+              <Text style={placeStyles.hint}>지도에서 보는 곳은 카카오에 전해져요.</Text>
+              <Text style={placeStyles.credit}>{PLACE_CREDIT}</Text>
+            </View>
+          }
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -89,6 +91,10 @@ function PlaceRow({ place, onPress }: { place: SharedPlace; onPress: () => void 
 }
 
 const styles = StyleSheet.create({
+  title: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12 },
+  // 제목과 탭 바를 뺀 자리를 나누어, 작은 화면에서도 목록이 눌리지 않게 한다. 목록에 바로 주면 스크롤 뷰의 flexGrow가 이긴다.
+  map: { flex: 5 },
+  list: { flex: 6 },
   header: { gap: 4, paddingBottom: 8 },
   result: { color: colors.ink, fontSize: 16, lineHeight: 24, fontWeight: '600', fontVariant: ['tabular-nums'] },
   // 버튼의 안쪽 여백만큼 당겨 글자를 왼쪽에 맞춘다.

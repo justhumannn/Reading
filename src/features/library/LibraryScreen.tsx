@@ -1,121 +1,71 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
-import { ErrorMessage } from '@/components/ErrorMessage';
 import { SourceCredit } from '@/features/search/SourceCredit';
-import { colors } from '@/theme';
 
-import { EmptyShelf, NoMatch } from './EmptyLibrary';
+import { EmptyMessage, NoMatch } from './EmptyLibrary';
+import { EntryListStatus } from './EntryListStatus';
 import { EntryRow } from './EntryRow';
-import { describeFilter, type LibraryQuery, type LibraryView, NO_FILTER, resolveFilter } from './libraryFilter';
+import { describeFilter, type LibraryFilter, NO_FILTER, resolveFilter } from './libraryFilter';
 import { LibraryHeader } from './LibraryHeader';
-import { fetchEntries, fetchStatusCounts } from './libraryService';
+import { fetchStatusCounts } from './libraryService';
+import { listStyles } from './listStyles';
 import { toLocalDate } from './recordDraft';
-import { toSpine } from './spine';
-import { TowerSpine } from './TowerSpine';
-import { useLibraryBooks } from './useLibraryBooks';
+import { useEntryList } from './useEntryList';
 
-const MAX_WIDTH = 640;
+const EMPTY_TITLES: Record<LibraryFilter['status'], string> = {
+  all: '아직 담은 책이 없어요',
+  finished: '아직 다 읽은 책이 없어요',
+  reading: '지금 읽는 책이 없어요',
+  want: '읽고 싶은 책이 없어요',
+};
 
-type Props = { onFindBook: () => void; onBrowsePlaces: () => void; onOpenAccount: () => void; onOpenEntry: (entryId: string) => void };
-
-function useEntries(query: LibraryQuery) {
-  const list = useInfiniteQuery({
-    queryKey: ['library', 'entries', query],
-    queryFn: ({ pageParam }) => fetchEntries(pageParam, query),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, _, lastPageParam) => (lastPage.hasMore ? lastPageParam + 1 : undefined),
-  });
-  // 보는 사이에 기록을 고치면 순서가 바뀌어 다음 쪽에 같은 책이 다시 올 수 있다.
-  const entries = [...new Map((list.data?.pages ?? []).flatMap((page) => page.entries).map((entry) => [entry.id, entry])).values()];
-  return { list, entries, total: list.data?.pages[0]?.total };
-}
-
-export function LibraryScreen({ onFindBook, onBrowsePlaces, onOpenAccount, onOpenEntry }: Props) {
-  const screenWidth = Math.min(useWindowDimensions().width, MAX_WIDTH);
-  const [view, setView] = useState<LibraryView>('covers');
+/** 담은 책을 읽기 상태로 나누어 본다. */
+export function LibraryScreen({ onOpenEntry }: { onOpenEntry: (entryId: string) => void }) {
   const [filter, setFilter] = useState(NO_FILTER);
-  const { query, error: filterError } = resolveFilter(filter, view, toLocalDate(new Date()));
+  const { query, error: filterError } = resolveFilter(filter, toLocalDate(new Date()));
   const filterText = describeFilter(query, filter);
-  const isTower = view === 'tower';
-
-  const { data: counts, isError: hasCountError, refetch: refetchCounts } = useQuery({ queryKey: ['library', 'counts'], queryFn: fetchStatusCounts });
-  const { list, entries, total } = useEntries(query);
-  const { books, details, photoUrls, sources, hasError: hasBookError, retry: retryBooks } = useLibraryBooks(entries, isTower ? 'spine' : 'cover');
-  const hasLoaded = counts !== undefined && list.data !== undefined;
-  const hasError = hasCountError || list.isError;
-  const credit = sources.length > 0 && <View style={styles.section}><SourceCredit books={sources} /></View>;
-
-  const loadMore = () => {
-    if (list.hasNextPage && !list.isFetching) list.fetchNextPage();
-  };
-  const retry = () => {
-    if (hasCountError) refetchCounts();
-    if (list.isFetchNextPageError) list.fetchNextPage();
-    else if (list.isError) list.refetch();
+  const counts = useQuery({ queryKey: ['library', 'counts'], queryFn: fetchStatusCounts });
+  const { entries, total, hasLoaded, books, sources, loadMore, hasError, isLoading, hasBookError, retry, retryBooks } = useEntryList(query);
+  const retryAll = () => {
+    if (counts.isError) counts.refetch();
+    retry();
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={listStyles.screen}>
       <FlatList
         testID="library-entries"
         data={entries}
         keyExtractor={({ id }) => id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.body}
-        onEndReached={hasError ? undefined : loadMore}
-        // 책이 몇 권 없을 때도 탑은 화면 맨 아래에서부터 쌓인다.
-        ListHeaderComponentStyle={isTower && entries.length > 0 && styles.aboveTower}
+        contentContainerStyle={listStyles.body}
+        onEndReached={loadMore}
         ListHeaderComponent={
-          <>
-            <LibraryHeader
-              counts={counts}
-              view={view}
-              onChangeView={setView}
-              filter={filter}
-              onChangeFilter={setFilter}
-              filterError={filterError}
-              result={filterText && total !== undefined ? `${filterText}: ${total}권` : filterText}
-              onFindBook={onFindBook}
-              onBrowsePlaces={onBrowsePlaces}
-              onOpenAccount={onOpenAccount}
-            />
-            {isTower && credit}
-          </>
+          <LibraryHeader
+            counts={counts.data}
+            filter={filter}
+            onChangeFilter={setFilter}
+            filterError={filterError}
+            result={filterText && total !== undefined ? `${filterText}: ${total}권` : filterText}
+          />
         }
-        ListEmptyComponent={!hasLoaded ? undefined : filterText ? <NoMatch hasPeriod={query.from !== null || query.to !== null} /> : <EmptyShelf />}
+        ListEmptyComponent={!hasLoaded ? undefined : filterText
+          ? <NoMatch hasPeriod={query.from !== null || query.to !== null} />
+          : <EmptyMessage title={EMPTY_TITLES[filter.status]} hint="홈에서 책을 찾아 담을 수 있어요." />}
         renderItem={({ item, index }) => {
           const book = books[index];
-          if (!book) return null;
-          const open = () => onOpenEntry(item.id);
-          if (!isTower) return <EntryRow entry={item} book={book} onPress={open} />;
-          return <TowerSpine entry={item} book={book} spine={toSpine(item, details[index], photoUrls[index])} screenWidth={screenWidth} onPress={open} />;
+          return book ? <EntryRow entry={item} book={book} onPress={() => onOpenEntry(item.id)} /> : null;
         }}
         ListFooterComponent={
-          <>
-            <View style={styles.section}>
-              {hasError ? (
-                <>
-                  <ErrorMessage message="서재를 불러오지 못했어요." />
-                  <Button variant="plain" label="다시 시도" onPress={retry} />
-                </>
-              ) : (!hasLoaded || list.isFetchingNextPage) && <ActivityIndicator accessibilityLabel="서재를 불러오는 중" color={colors.ink} />}
-              {hasBookError && <Button variant="plain" label="책 정보 다시 불러오기" onPress={retryBooks} />}
-            </View>
-            {!isTower && credit}
-          </>
+          <View style={listStyles.section}>
+            <EntryListStatus hasError={hasError || counts.isError} isLoading={isLoading} hasBookError={hasBookError} retry={retryAll} retryBooks={retryBooks} />
+            {sources.length > 0 && <SourceCredit books={sources} />}
+          </View>
         }
       />
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.shelf },
-  body: { flexGrow: 1 },
-  aboveTower: { marginBottom: 'auto' },
-  section: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', gap: 8, paddingHorizontal: 24 },
-});

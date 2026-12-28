@@ -10,7 +10,7 @@ export default function EntryRoute() {
   return (
     <EntryScreen
       entryId={id}
-      onDone={() => router.dismissTo('/')}
+      onDone={() => (router.canGoBack() ? router.back() : router.replace('/library'))}
       onEditInfo={() => router.push({ pathname: '/edit-book/[id]', params: { id } })}
     />
   );

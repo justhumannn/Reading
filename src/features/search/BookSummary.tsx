@@ -17,31 +17,35 @@ export function describeBook({ title, author, publisher, publishedOn, pages }: S
 }
 
 /** 예스24 약관에 따라 책마다 상품 페이지로 가는 링크를 둔다. */
-export function ProductLink({ book }: { book: SummaryBook }) {
+export function ProductLink({ book, label = '예스24에서 보기' }: { book: SummaryBook; label?: string }) {
   if (!book.productUrl) return null;
-  return <ExternalLink label="예스24에서 보기" accessibilityLabel={`${book.title}, 예스24에서 보기`} url={book.productUrl} />;
+  return <ExternalLink label={label} accessibilityLabel={`${book.title}, 예스24에서 보기`} url={book.productUrl} />;
 }
 
-/** 표지와 서지 정보. 같은 ISBN의 리커버는 표지로만 구별되므로 표지를 자르지 않고 보여준다. */
+/** 같은 ISBN의 리커버는 표지로만 구별되므로 표지를 자르지 않고 보여준다. 표지가 바뀔 수 있으면 key에 주소를 준다. */
+export function BookCover({ url, width }: { url: string | null; width: number }) {
+  const [hasError, setHasError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const size = { width, height: width * COVER_RATIO };
+  if (!url || hasError) return <View style={[styles.noCover, size]}><Text style={styles.noCoverText}>표지 없음</Text></View>;
+  return (
+    <Image
+      testID="cover"
+      source={{ uri: url }}
+      onLoad={() => setIsLoaded(true)}
+      onError={() => setHasError(true)}
+      resizeMode="contain"
+      style={[size, !isLoaded && styles.coverLoading]}
+    />
+  );
+}
+
+/** 표지와 서지 정보. */
 export function BookSummary({ book, coverWidth, note }: { book: SummaryBook; coverWidth: number; note?: string }) {
-  const [hasCoverError, setHasCoverError] = useState(false);
-  const [isCoverLoaded, setIsCoverLoaded] = useState(false);
-  const size = { width: coverWidth, height: coverWidth * COVER_RATIO };
   const publishing = [book.publisher, book.publishedOn && formatMonth(book.publishedOn)].filter(Boolean).join(', ');
   return (
     <View style={styles.row}>
-      {book.coverUrl && !hasCoverError ? (
-        <Image
-          testID="cover"
-          source={{ uri: book.coverUrl }}
-          onLoad={() => setIsCoverLoaded(true)}
-          onError={() => setHasCoverError(true)}
-          resizeMode="contain"
-          style={[size, !isCoverLoaded && styles.coverLoading]}
-        />
-      ) : (
-        <View style={[styles.noCover, size]}><Text style={styles.noCoverText}>표지 없음</Text></View>
-      )}
+      <BookCover url={book.coverUrl} width={coverWidth} />
       <View style={styles.text}>
         <Text style={styles.title}>{book.title}</Text>
         {book.author !== '' && <Text style={styles.detail}>{book.author}</Text>}
