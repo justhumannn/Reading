@@ -27,7 +27,7 @@ const counts = (finished = 0, reading = 0) => ({ finished, reading, want: 0 });
 const toPage = (items: LibraryEntry[], hasMore = false, total = items.length) => ({ entries: items, hasMore, total });
 const EVERYTHING = { status: null, genre: null, from: null, to: null };
 const mockFontScale = (fontScale: number) => jest.mocked(useWindowDimensions).mockReturnValue({ width: 375, height: 812, scale: 2, fontScale });
-const props = { onFindBook: jest.fn(), onOpenEntry: jest.fn() };
+const props = { onFindBook: jest.fn(), onBrowsePlaces: jest.fn(), onOpenEntry: jest.fn() };
 
 async function renderLibrary() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -47,6 +47,13 @@ test('책이 없으면 빈 서재를 안내한다', async () => {
   await renderLibrary();
   expect(await screen.findByText('아직 쌓은 책이 없어요')).toBeOnTheScreen();
   expect(screen.queryAllByTestId(/^book-spine/, { includeHiddenElements: true })).toHaveLength(0);
+});
+
+test('책이 놓인 장소를 둘러보러 간다', async () => {
+  fetchCounts.mockResolvedValue(counts());
+  await renderLibrary();
+  await userEvent.press(screen.getByRole('button', { name: '장소 둘러보기' }));
+  expect(props.onBrowsePlaces).toHaveBeenCalled();
 });
 
 test('상태별 권수를 보여준다', async () => {

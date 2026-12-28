@@ -24,9 +24,10 @@ type Props = {
   /** 걸어 둔 조건과 맞는 권수. 조건이 없으면 null이다. */
   result: string | null;
   onFindBook: () => void;
+  onBrowsePlaces: () => void;
 };
 
-export function LibraryHeader({ counts, view, onChangeView, filter, onChangeFilter, filterError, result, onFindBook }: Props) {
+export function LibraryHeader({ counts, view, onChangeView, filter, onChangeFilter, filterError, result, onFindBook, onBrowsePlaces }: Props) {
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [isFiltering, setIsFiltering] = useState(false);
   const handleSignOut = async () => {
@@ -41,6 +42,7 @@ export function LibraryHeader({ counts, view, onChangeView, filter, onChangeFilt
       </View>
       <ErrorMessage message={signOutError} />
       <Button label="책 찾기" onPress={onFindBook} />
+      <View style={styles.links}><Button variant="plain" label="장소 둘러보기" onPress={onBrowsePlaces} /></View>
       {counts && <StatusCounts counts={counts} />}
       <View style={styles.controls}>
         <ChoiceGroup label="보기 방식" options={VIEW_LABELS} value={view} onChange={onChangeView} />
@@ -76,6 +78,8 @@ const styles = StyleSheet.create({
   header: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 14, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -12 },
   title: { color: colors.ink, fontFamily: fonts.heading, fontSize: 32, lineHeight: 44 },
+  // 버튼의 안쪽 여백만큼 당겨 글자를 왼쪽에 맞춘다.
+  links: { alignItems: 'flex-start', marginLeft: -12, marginVertical: -8 },
   counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4 },
   countItem: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   count: { color: colors.ink, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },

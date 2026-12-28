@@ -20,7 +20,7 @@ module.exports = {
     'scripts/**/*.ts',
     '!src/app/**',
     '!**/*.test.{ts,tsx}',
-    '!supabase/functions/books/{index,store}.ts',
+    '!supabase/functions/**/{index,store}.ts',
     '!scripts/places/import.ts',
   ],
   coverageThreshold: { global: { statements: 80, branches: 80, functions: 80, lines: 80 } },

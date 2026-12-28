@@ -10,7 +10,7 @@ import { colors } from '@/theme';
 
 import { LocateButton } from './LocateButton';
 import { NewPlaceScreen } from './NewPlaceScreen';
-import { type Coords, describePlace, nameMyLocation, type Place } from './place';
+import { type Coords, describePlace, nameMyLocation, type Place, PLACE_CREDIT } from './place';
 import { fetchNearbyPlaces, fetchRecentPlaces, MAX_PLACE_QUERY, searchPlaces } from './placeService';
 import { placeStyles } from './placeStyles';
 import { useCurrentCoords } from './useCurrentCoords';
@@ -101,7 +101,7 @@ export function PlacePicker({ onSelect, onCancel }: Props) {
                   {emptyText && <Text style={placeStyles.hint}>{emptyText}</Text>}
                   <Button variant="plain" label="찾는 곳이 없으면 직접 만들기" onPress={() => setNewName(query)} />
                   <Button variant="plain" label="닫기" onPress={onCancel} />
-                  <Text style={styles.credit}>장소 정보: 소상공인시장진흥공단 상가정보, 전국도서관표준데이터</Text>
+                  <Text style={placeStyles.credit}>{PLACE_CREDIT}</Text>
                 </View>
               }
             />
@@ -129,5 +129,4 @@ const styles = StyleSheet.create({
   rowPressed: { opacity: 0.6 },
   name: { color: colors.ink, fontSize: 17, fontWeight: '600', lineHeight: 24 },
   footer: { gap: 8, paddingTop: 12 },
-  credit: { color: colors.inkMuted, fontSize: 14, lineHeight: 20, marginTop: 12 },
 });

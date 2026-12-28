@@ -14,7 +14,8 @@ import type { LibraryEntry, ReadingStatus } from './entry';
 import { GenreField } from './GenreField';
 import { removeEntry, updateRecord } from './libraryService';
 import { RatingInput } from './RatingInput';
-import { changeStatus, formatDateInput, hasChanged, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft, toLocalDate } from './recordDraft';
+import { changePlace, changeStatus, formatDateInput, hasChanged, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft, toLocalDate } from './recordDraft';
+import { SharingField } from './SharingField';
 import { STATUS_LABELS } from './statusLabels';
 
 type Props = { entry: LibraryEntry; bookPages: number | null; onDone: () => void };
@@ -27,12 +28,15 @@ export function RecordForm({ entry, bookPages, onDone }: Props) {
   const draft = { ...saved, ...edits };
   const leave = useLeaveGuard(hasChanged(saved, edits));
 
-  const refresh = () => { queryClient.invalidateQueries({ queryKey: ['library'] }); };
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['library'] });
+    queryClient.invalidateQueries({ queryKey: ['sharing'] });
+  };
   // 저장이 끝나기 전에 화면을 떠났으면 부르지 않도록, mutate에 직접 넘긴다.
   const goBack = { onSuccess: () => leave(onDone) };
   const save = useMutation({
     mutationFn: async () => {
-      const result = parseDraft(draft, toLocalDate(new Date()));
+      const result = parseDraft(draft, toLocalDate(new Date()), 'isShared' in edits);
       if (!result.ok) throw new Error(result.message);
       await updateRecord(entry.id, result.changes);
     },
@@ -63,7 +67,7 @@ export function RecordForm({ entry, bookPages, onDone }: Props) {
         onChange={(status: ReadingStatus) => edit(changeStatus(draft, status, toLocalDate(new Date())))}
       />
       <GenreField value={draft.genre} onChange={(genre) => edit({ genre })} />
-      {draft.status !== 'want' && <RecordFields draft={draft} onEdit={edit} />}
+      {draft.status !== 'want' && <RecordFields draft={draft} isHidden={entry.isHidden} onEdit={edit} />}
       <ErrorMessage message={(save.error ?? remove.error)?.message ?? null} />
       <Button label="저장" isBusy={save.isPending} disabled={remove.isPending} onPress={() => save.mutate(undefined, goBack)} />
       <Button variant="plain" label="서재에서 빼기" disabled={isBusy} onPress={handleRemove} />
@@ -71,7 +75,7 @@ export function RecordForm({ entry, bookPages, onDone }: Props) {
   );
 }
 
-function RecordFields({ draft, onEdit }: { draft: RecordDraft; onEdit: (changes: Partial<RecordDraft>) => void }) {
+function RecordFields({ draft, isHidden, onEdit }: { draft: RecordDraft; isHidden: boolean; onEdit: (changes: Partial<RecordDraft>) => void }) {
   const isFinished = draft.status === 'finished';
   return (
     <>
@@ -84,7 +88,8 @@ function RecordFields({ draft, onEdit }: { draft: RecordDraft; onEdit: (changes:
         <DateField label="시작한 날" value={draft.startedOn} onChange={(startedOn) => onEdit({ startedOn })} />
         {isFinished && <DateField label="다 읽은 날" value={draft.finishedOn} onChange={(finishedOn) => onEdit({ finishedOn })} />}
       </View>
-      <PlaceField value={draft.place} onChange={(place) => onEdit({ place })} />
+      <PlaceField value={draft.place} onChange={(place) => onEdit(changePlace(draft, place))} />
+      {draft.place && <SharingField place={draft.place} value={draft.isShared} isHidden={isHidden} onChange={(isShared) => onEdit({ isShared })} />}
       <TextField label="독후감" value={draft.review} onChangeText={(review) => onEdit({ review })} multiline maxLength={MAX_REVIEW_LENGTH} />
     </>
   );

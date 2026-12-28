@@ -34,11 +34,11 @@ async function locate(): Promise<Location.LocationObject | null> {
 
 export async function getCurrentCoords(): Promise<Coords> {
   const { granted, canAskAgain } = await Location.requestForegroundPermissionsAsync();
-  if (!granted) throw new LocationError('위치를 쓸 수 없어요. 이름으로 찾거나, 위치 사용을 허용해 주세요.', !canAskAgain);
-  if (!(await Location.hasServicesEnabledAsync())) throw new LocationError('휴대폰의 위치 기능이 꺼져 있어요. 켜고 다시 시도하거나 이름으로 찾아보세요.');
+  if (!granted) throw new LocationError('위치를 쓸 수 없어요. 위치 사용을 허용해 주세요.', !canAskAgain);
+  if (!(await Location.hasServicesEnabledAsync())) throw new LocationError('휴대폰의 위치 기능이 꺼져 있어요. 켜고 다시 시도해 주세요.');
   const position = await locate();
-  if (!position) throw new LocationError('지금 위치를 찾지 못했어요. 잠시 후 다시 시도하거나 이름으로 찾아보세요.');
+  if (!position) throw new LocationError('지금 위치를 찾지 못했어요. 잠시 후 다시 시도해 주세요.');
   const { latitude, longitude, accuracy } = position.coords;
-  if ((accuracy ?? 0) > MAX_ERROR_METERS) throw new LocationError('위치가 정확하지 않아요. 설정에서 정확한 위치를 켜거나 이름으로 찾아보세요.', true);
+  if ((accuracy ?? 0) > MAX_ERROR_METERS) throw new LocationError('위치가 정확하지 않아요. 설정에서 정확한 위치를 켜 주세요.', true);
   return { lat: latitude, lng: longitude };
 }

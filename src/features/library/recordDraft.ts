@@ -14,6 +14,7 @@ export type RecordDraft = {
   startedOn: string;
   finishedOn: string;
   place: Place | null;
+  isShared: boolean;
 };
 
 export type RecordChanges = {
@@ -26,6 +27,7 @@ export type RecordChanges = {
   started_on?: string | null;
   finished_on?: string | null;
   place_id?: string | null;
+  shared_place_id?: string | null;
 };
 
 type ParseResult = { ok: true; changes: RecordChanges } | { ok: false; message: string };
@@ -48,6 +50,7 @@ export function toDraft(entry: LibraryEntry, bookPages: number | null): RecordDr
     startedOn: entry.startedOn ?? '',
     finishedOn: entry.finishedOn ?? '',
     place: entry.place,
+    isShared: entry.isShared,
   };
 }
 
@@ -74,6 +77,11 @@ export function changeStatus(draft: RecordDraft, status: ReadingStatus, today: s
   return { ...draft, status };
 }
 
+/** 공개하겠다는 뜻은 그 장소에만 통한다. 다른 장소로 바꾸면 다시 물어본다. */
+export function changePlace(draft: RecordDraft, place: Place | null): Pick<RecordDraft, 'place' | 'isShared'> {
+  return { place, isShared: draft.isShared && place?.id === draft.place?.id };
+}
+
 function parsePages(value: string, name: string, min: number): number | null {
   const trimmed = value.trim();
   if (trimmed === '') return null;
@@ -98,7 +106,7 @@ function parseDate(value: string, name: string, today: string): string | null {
  * 지금 상태에서 화면에 보이는 값만 저장한다. 숨은 값은 건드리지 않아, 상태를 되돌리면 다시 볼 수 있다.
  * 다만 다시 읽기 시작한 책의 다 읽은 날은 비운다. 새로 적을 시작한 날보다 빠를 수 있어서다.
  */
-function toChanges(draft: RecordDraft, today: string): RecordChanges {
+function toChanges(draft: RecordDraft, today: string, isSharingEdited: boolean): RecordChanges {
   const { status, genre } = draft;
   if (status === 'want') return { status, genre };
 
@@ -124,12 +132,14 @@ function toChanges(draft: RecordDraft, today: string): RecordChanges {
     started_on: startedOn,
     finished_on: finishedOn,
     place_id: draft.place?.id ?? null,
+    ...(isSharingEdited ? { shared_place_id: draft.isShared ? draft.place?.id ?? null : null } : {}),
   };
 }
 
-export function parseDraft(draft: RecordDraft, today: string): ParseResult {
+/** 공개 범위는 직접 고쳤을 때만 저장한다. 다른 기기에서 공개를 그만둔 책을 오래된 화면이 다시 공개하지 않게 한다. */
+export function parseDraft(draft: RecordDraft, today: string, isSharingEdited: boolean): ParseResult {
   try {
-    return { ok: true, changes: toChanges(draft, today) };
+    return { ok: true, changes: toChanges(draft, today, isSharingEdited) };
   } catch (error) {
     if (error instanceof DraftError) return { ok: false, message: error.message };
     throw error;

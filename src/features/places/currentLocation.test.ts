@@ -38,9 +38,9 @@ test.each([
   expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
 });
 
-test('거절하면 이름으로 찾도록 안내하고, 다시 물을 수 없으면 설정이 필요하다고 알린다', async () => {
+test('거절하면 위치를 허용해 달라고 안내하고, 다시 물을 수 없으면 설정이 필요하다고 알린다', async () => {
   allow(false);
-  await expect(getCurrentCoords()).rejects.toMatchObject({ message: expect.stringContaining('이름으로'), needsSettings: false });
+  await expect(getCurrentCoords()).rejects.toMatchObject({ message: expect.stringContaining('허용해 주세요'), needsSettings: false });
   allow(false, false);
   await expect(getCurrentCoords()).rejects.toMatchObject({ needsSettings: true });
   expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();

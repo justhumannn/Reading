@@ -7,6 +7,7 @@ export default function LibraryRoute() {
   return (
     <LibraryScreen
       onFindBook={() => router.push('/search')}
+      onBrowsePlaces={() => router.push('/places')}
       onOpenEntry={(id) => router.push({ pathname: '/entry/[id]', params: { id } })}
     />
   );

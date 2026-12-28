@@ -50,6 +50,8 @@ function RootNavigator() {
         <Stack.Screen name="register" options={{ title: '직접 등록하기' }} />
         <Stack.Screen name="entry/[id]" options={{ title: '독서 기록' }} />
         <Stack.Screen name="edit-book/[id]" options={{ title: '책 정보 고치기' }} />
+        <Stack.Screen name="places" options={{ title: '장소 둘러보기' }} />
+        <Stack.Screen name="place/[id]" options={{ title: '이곳에서 읽은 책' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />

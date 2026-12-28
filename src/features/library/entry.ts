@@ -6,7 +6,7 @@ import { bookClassSchema } from '@/features/search/contract';
 export const readingStatusSchema = z.enum(['want', 'reading', 'finished']);
 export type ReadingStatus = z.infer<typeof readingStatusSchema>;
 
-export const ENTRY_COLUMNS = `id, user_id, status, rating, review, genre, total_pages, current_page, started_on, finished_on, cover_photo_at, spine_photo_at,
+export const ENTRY_COLUMNS = `id, user_id, status, rating, review, genre, total_pages, current_page, started_on, finished_on, cover_photo_at, spine_photo_at, shared_place_id, hidden_at,
   edition:book_editions(id, source, source_item_id, isbn13, edition_label, title, author, publisher),
   place:places(id, source, name, category, address)`;
 
@@ -29,6 +29,8 @@ export const entryRowSchema = z.object({
     id: z.string(), source: z.enum(['yes24', 'nl', 'user']), source_item_id: text, isbn13: text, edition_label: text, title: text, author: text, publisher: text,
   }),
   place: placeSchema.nullable(),
+  shared_place_id: text,
+  hidden_at: text,
 }).transform((row) => ({
   id: row.id,
   userId: row.user_id,
@@ -53,7 +55,14 @@ export const entryRowSchema = z.object({
     publisher: row.edition.publisher,
   },
   place: row.place,
+  /** 읽은 장소에 놓아 모두에게 공개한 책. */
+  isShared: row.shared_place_id !== null,
+  /** 신고가 쌓여 운영자가 살펴볼 때까지 가려진 책. */
+  isHidden: row.hidden_at !== null,
 }));
 
 /** 서재에 담은 책 한 권과 그 기록. */
 export type LibraryEntry = z.output<typeof entryRowSchema>;
+
+/** 책 정보를 불러오는 데 필요한 부분. 남이 공개한 책도 이 모양으로 다룬다. */
+export type ShelfBook = Pick<LibraryEntry, 'id' | 'edition'>;

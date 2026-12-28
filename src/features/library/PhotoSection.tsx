@@ -62,7 +62,7 @@ export function PhotoSection({ entry }: { entry: LibraryEntry }) {
         <PhotoSlot key={kind} entry={entry} kind={kind} disabled={isBusy} onChoose={(source) => choose(kind, source)} onRemove={() => handleRemove(kind)} />
       ))}
       <ErrorMessage message={(pick.error ?? remove.error)?.message ?? null} />
-      <Text style={styles.hint}>사진은 나만 볼 수 있어요.</Text>
+      <Text style={styles.hint}>책등 사진은 나만 볼 수 있어요. 표지 사진은 책을 장소에 공개했을 때만 다른 사람에게도 보여요.</Text>
       <Modal visible={cropping !== null} animationType="slide" onRequestClose={closeCropper}>
         <SafeAreaProvider initialMetrics={initialWindowMetrics}>
           {cropping && (

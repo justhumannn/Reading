@@ -205,3 +205,31 @@ test('적어 둔 장소를 지울 수 있고, 읽고 싶은 책에는 장소를 
   await userEvent.press(screen.getByRole('radio', { name: '읽고 싶음' }));
   expect(screen.queryByText('읽은 장소')).toBeNull();
 });
+
+test('장소를 적은 책만 공개할 수 있고, 처음에는 나만 본다', async () => {
+  await renderEntry(makeEntry({ place: makePlace() }));
+  expect(await screen.findByRole('radio', { name: '나만 보기' })).toBeChecked();
+  await userEvent.press(screen.getByRole('radio', { name: '이 장소에 공개' }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.getByText(/별점, 독후감, 읽은 날은 보이지 않아요/)).toBeOnTheScreen();
+  await press('저장');
+  await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ place_id: 'place-1', shared_place_id: 'place-1' })));
+  await press('장소 지우기');
+  expect(screen.queryByRole('radio', { name: '이 장소에 공개' })).toBeNull();
+});
+
+test('직접 만든 장소는 자리가 드러난다고 알리고, 그만두면 공개하지 않는다', async () => {
+  jest.mocked(confirm).mockResolvedValue(false);
+  await renderEntry(makeEntry({ place: makePlace({ source: 'user', name: '우리 집' }) }));
+  await userEvent.press(await screen.findByRole('radio', { name: '이 장소에 공개' }));
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('우리 집') }));
+  expect(screen.getByRole('radio', { name: '나만 보기' })).toBeChecked();
+  jest.mocked(confirm).mockResolvedValue(true);
+  await userEvent.press(screen.getByRole('radio', { name: '이 장소에 공개' }));
+  await waitFor(() => expect(screen.getByRole('radio', { name: '이 장소에 공개' })).toBeChecked());
+});
+
+test('신고로 가려진 책이면 알려준다', async () => {
+  await renderEntry(makeEntry({ place: makePlace(), isShared: true, isHidden: true }));
+  expect(await screen.findByText(/신고가 여러 번 들어와/)).toBeOnTheScreen();
+});

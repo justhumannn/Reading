@@ -1,3 +1,4 @@
+import { CORS_HEADERS, readBody } from '../_shared/http.ts';
 import type { BookService } from './bookService.ts';
 import { type BookErrorCode, requestSchema } from './contract.ts';
 import { BookApiError } from './errors.ts';
@@ -7,14 +8,6 @@ const STATUS_BY_CODE: Record<BookErrorCode, number> = {
 };
 
 // 쿠키가 아니라 Authorization 헤더로 인증하므로 모든 출처를 허용해도 된다. 웹 미리보기에 필요하다.
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-const MAX_BODY_LENGTH = 4096;
-
 type Deps = {
   authenticate(token: string): Promise<string | null>;
   service: BookService;
@@ -23,17 +16,6 @@ type Deps = {
 
 const failure = (code: BookErrorCode, status = STATUS_BY_CODE[code]) =>
   Response.json({ success: false, data: null, error: { code } }, { status, headers: CORS_HEADERS });
-
-async function readBody(request: Request): Promise<unknown> {
-  if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY_LENGTH) return null;
-  const text = await request.text();
-  if (text.length > MAX_BODY_LENGTH) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
 
 export function createHandler({ authenticate, service, logError }: Deps) {
   const run = async (request: Request): Promise<unknown> => {

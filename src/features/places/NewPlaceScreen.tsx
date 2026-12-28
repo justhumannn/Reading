@@ -56,7 +56,7 @@ export function NewPlaceScreen({ initialName, location, onCreated, onCancel }: P
           <Text accessibilityRole="header" style={placeStyles.title}>장소 만들기</Text>
           <TextField label="장소 이름" value={name} onChangeText={setName} maxLength={MAX_PLACE_NAME} placeholder="예: 우리 집, 학교 도서실" />
           <LocateButton label="지금 있는 곳으로 옮기기" error={location.error} isBusy={location.isLocating} onLocate={location.locate} />
-          <Text style={placeStyles.hint}>장소 이름과 핀을 꽂은 자리가 저장돼요. 나만 볼 수 있어요. 지도에서 보는 곳은 카카오에 전해져요.</Text>
+          <Text style={placeStyles.hint}>장소 이름과 핀을 꽂은 자리가 저장돼요. 여기서 읽은 책을 공개하기 전에는 나만 볼 수 있어요. 지도에서 보는 곳은 카카오에 전해져요.</Text>
           <ErrorMessage message={error} />
           <Button label="여기로 정하기" isBusy={create.isPending} disabled={location.isLocating} onPress={save} />
           <Button variant="plain" label="돌아가기" disabled={create.isPending} onPress={onCancel} />

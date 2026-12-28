@@ -1,11 +1,16 @@
 import { z } from 'zod';
 
+/** 공공데이터의 이용 조건에 따라 장소를 보여주는 화면에 적는다. */
+export const PLACE_CREDIT = '장소 정보: 소상공인시장진흥공단 상가정보, 전국도서관표준데이터';
+
 export type Coords = { lat: number; lng: number };
+
+export const placeSourceSchema = z.enum(['shop', 'library', 'user']);
 
 /** 서버의 검색 함수와 독서 기록에 딸려 오는 장소가 같은 모양을 쓴다. 거리는 내 위치를 알 때만 있다. */
 export const placeSchema = z.object({
   id: z.string(),
-  source: z.enum(['shop', 'library', 'user']),
+  source: placeSourceSchema,
   name: z.string(),
   category: z.string().nullable(),
   address: z.string().nullable(),

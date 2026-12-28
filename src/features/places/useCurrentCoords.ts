@@ -21,11 +21,17 @@ export function useCurrentCoords(): CurrentCoords {
     mutationFn: getCurrentCoords,
     onSuccess: (coords) => setFound(({ turn }) => ({ coords, turn: turn + 1 })),
   });
+  // 허용했는지 확인하는 동안에도 찾는 중으로 쳐서, 지도를 전국으로 열었다가 다시 열지 않게 한다.
+  const [isChecking, setIsChecking] = useState(true);
   useEffect(() => {
     let isOpen = true;
     // 허용했는지 알 수 없으면 허용하지 않은 것과 같다. 단추를 누르면 다시 확인한다.
-    shouldLocateOnOpen().catch(() => false).then((shouldLocate) => { if (isOpen && shouldLocate) mutate(); });
+    shouldLocateOnOpen().catch(() => false).then((shouldLocate) => {
+      if (!isOpen) return;
+      setIsChecking(false);
+      if (shouldLocate) mutate();
+    });
     return () => { isOpen = false; };
   }, [mutate]);
-  return { ...found, error, isLocating: isPending, locate: () => mutate() };
+  return { ...found, error, isLocating: isPending || isChecking, locate: () => mutate() };
 }

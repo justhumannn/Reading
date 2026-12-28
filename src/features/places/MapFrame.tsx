@@ -1,13 +1,25 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { MAP_PAGE_URL } from './kakaoMapPage';
 
-export type MapFrameProps = { html: string; onMessage: (text: unknown) => void; onFail: () => void };
+export type MapFrameProps = {
+  html: string;
+  /** 지도 페이지의 receive()에 넘길 글. 페이지가 열린 뒤에만 준다. */
+  message?: string | null;
+  onMessage: (text: unknown) => void;
+  onFail: () => void;
+};
 
-export function MapFrame({ html, onMessage, onFail }: MapFrameProps) {
+export function MapFrame({ html, message = null, onMessage, onFail }: MapFrameProps) {
+  const webView = useRef<WebView<object>>(null);
+  useEffect(() => {
+    if (message !== null) webView.current?.injectJavaScript(`receive(${JSON.stringify(message)});true;`);
+  }, [message]);
   return (
     <WebView
+      ref={webView}
       testID="map-frame"
       source={{ html, baseUrl: MAP_PAGE_URL }}
       onMessage={(event) => onMessage(event.nativeEvent.data)}

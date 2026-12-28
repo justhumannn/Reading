@@ -4,19 +4,21 @@ import { colors, radius } from '@/theme';
 
 type Props = {
   label: string;
+  /** 같은 이름의 버튼이 여럿일 때, 화면 읽기 프로그램이 구별해 읽을 이름. */
+  accessibilityLabel?: string;
   onPress: () => void;
   variant?: 'filled' | 'plain';
   disabled?: boolean;
   isBusy?: boolean;
 };
 
-export function Button({ label, onPress, variant = 'filled', disabled = false, isBusy = false }: Props) {
+export function Button({ label, accessibilityLabel = label, onPress, variant = 'filled', disabled = false, isBusy = false }: Props) {
   const isFilled = variant === 'filled';
   const isInactive = disabled || isBusy;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: isInactive, busy: isBusy }}
       disabled={isInactive}
       onPress={onPress}
