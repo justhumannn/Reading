@@ -4,7 +4,7 @@
 
 ## 로컬에서 실행하기
 
-준비물: Node 22.13 이상, Docker Desktop
+준비물: Node 22.18 이상, Docker Desktop
 
 ```bash
 npm install
@@ -40,6 +40,45 @@ cp supabase/functions/.env.example supabase/functions/.env
 2. 선택: [국립중앙도서관 Open API](https://www.nl.go.kr/NL/contents/N31101030500.do) 키를 `NL_API_KEY`에 넣으면 예스24에 없는 책도 찾습니다.
 3. `npm run functions:serve`를 실행합니다.
 
+### 카카오맵 키 넣기
+
+장소를 만들 때 핀을 맞추는 지도는 카카오맵 JavaScript SDK를 씁니다. 키가 없어도 이름으로 찾기와 지금 내 위치로 정하기는 됩니다. 카카오계정만 있으면 키를 받을 수 있고 결제 수단은 필요 없습니다. 카카오계정을 만들 때 보호자 동의가 필요한 것은 만 14세 미만입니다.
+
+1. [카카오 디벨로퍼스](https://developers.kakao.com)에 로그인해 앱을 만듭니다.
+2. 앱의 **카카오맵 > 사용 설정**을 ON으로 바꿉니다. 무료 사용량은 계정에서 처음 켠 앱 하나에만 주어집니다.
+3. **앱 > 플랫폼 키 > JavaScript 키**의 JavaScript SDK 도메인에 `http://localhost:8081`(브라우저)과 `https://localhost`(휴대폰 앱)를 둘 다 넣습니다. 브라우저 주소는 포트 번호까지 같아야 합니다.
+4. **JavaScript 키**만 `.env.local`에 넣습니다. REST API 키와 어드민 키는 쓰지 않으니 넣지 마세요.
+
+   ```
+   EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY=
+   ```
+5. `npx expo start --clear`로 다시 켭니다.
+
+JavaScript 키는 앱에 그대로 포함되는 값입니다. 유료 API를 켜지 않으면 무료 사용량(하루 30만 건)을 넘어도 요금이 나오지 않고 지도만 멈춥니다.
+
+### 장소 데이터 넣기
+
+장소는 공공데이터 파일을 내려받아 DB에 넣어 씁니다. 넣지 않아도 직접 만든 장소는 쓸 수 있습니다.
+
+1. 공공데이터포털에서 [상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do)와 [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do)의 CSV를 내려받아 압축을 풉니다. 상가정보는 분기마다 새로 나옵니다.
+2. `.env.import`를 만들어 주소와 비밀 키를 넣습니다. 로컬 값은 `npx supabase status`가 보여줍니다. 이 파일은 git에 올라가지 않습니다. 비밀 키는 모든 권한이 있으니 `.env.local`에는 넣지 마세요.
+
+   ```
+   SUPABASE_URL=http://127.0.0.1:54321
+   SUPABASE_SECRET_KEY=
+   ```
+3. 파일을 넣습니다.
+
+```bash
+npm run places:import -- shop ~/Downloads/상가정보/*.csv --all
+```
+
+```bash
+npm run places:import -- library ~/Downloads/전국도서관표준데이터.csv --all
+```
+
+`--all`은 전국 파일을 빠짐없이 넣을 때만 붙입니다. 이번 파일에 없는 장소를 지우고, 책이 놓인 곳은 닫힌 곳으로 남깁니다. 상가는 카페, 서점, 독서실처럼 책을 읽을 만한 업종만 넣습니다. 업종은 `scripts/places/toPlace.ts`에서 고칩니다.
+
 ### 휴대폰(Expo Go)에서 보기
 
 휴대폰에서 `127.0.0.1`은 휴대폰 자신을 가리킵니다. Mac과 같은 와이파이에 연결한 뒤, `.env.local`의 주소를 Mac의 IP로 바꾸고 `npm start`를 다시 실행하세요.
@@ -55,18 +94,19 @@ ipconfig getifaddr en0           # 예: 192.168.0.10 → http://192.168.0.10:543
 | `npm test` | 화면과 로직 | 필요 없음 |
 | `npm run test:coverage` | 커버리지 80% 이상 | 필요 없음 |
 | `npm run test:db` | 테이블 제약 조건과 접근 권한 | 필요 |
-| `npm run test:integration` | 메일 코드 로그인, 계정 간 기록과 사진 격리, 사진 올리기, 책 검색과 담기 | 필요. `mock:books`와 `functions:mock`도 켜 둔다 |
+| `npm run test:integration` | 메일 코드 로그인, 계정 간 기록과 사진 격리, 사진 올리기, 장소 만들기와 찾기, 책 검색과 담기 | 필요. `mock:books`와 `functions:mock`도 켜 둔다 |
 | `npm run typecheck` | 타입 | 필요 없음 |
 
 ## 구조
 
 ```
 src/app/         화면 경로 (로그인 여부에 따라 접근을 막음)
-src/features/    기능별 화면과 로직 (auth, library, search)
+src/features/    기능별 화면과 로직 (auth, library, places, search)
 src/components/  공용 UI
 src/lib/         Supabase 연결, 환경 변수, 보안 저장소
 supabase/        DB 마이그레이션, 권한 테스트, 메일 템플릿
 supabase/functions/books/  서점 API를 대신 부르는 서버 함수. contract.ts는 앱도 함께 쓴다
+scripts/places/  공공데이터 CSV를 장소 표에 넣는 스크립트
 tests/           통합 테스트와 모의 서점 서버
 ```
 
@@ -82,6 +122,12 @@ tests/           통합 테스트와 모의 서점 서버
 - 갈래(`library_entries.genre`)는 서점 분류가 아니라 앱의 열 갈래(한국십진분류)입니다. 서점 분류는 서버의 `bookClass.ts`가 어림해 채우고, 사용자가 바꿀 수 있습니다. 한 갈래로 정할 수 없으면 비워 둡니다.
 - 탑은 `shelved_on` 순서로 쌓습니다. 다 읽은 날이며, 적지 않았으면 담은 날입니다. 기간 거르기는 다 읽은 날만 봅니다.
 - 서재 목록의 책 정보는 `useLibraryBooks`로 받습니다. 책마다 캐시하고 요청은 20권씩 묶어 서점 한도를 아낍니다.
+- 휴대폰의 현재 위치는 장소를 찾는 데만 쓰고 DB에 남기지 않습니다. 사용자가 핀을 꽂아 만든 장소의 자리만 저장합니다. 좌표는 앱으로 내보내지 않습니다.
+- 사용자가 만든 장소는 본인만 봅니다. 책을 하나도 두지 않은 채 하루가 지난 장소는 새벽에 지워집니다.
+- 장소 검색 함수는 색인을 쓰려고 RLS를 거치지 않습니다. 고칠 때는 `created_by` 조건을 반드시 지킵니다.
+- 카카오와 네이버의 장소 검색 결과는 약관상 저장할 수 없으므로 쓰지 않습니다. 카카오맵에서 핀으로 맞춘 자리를 저장해도 되는 것은 [장소 검색이나 주소 변환을 섞지 않기 때문](https://devtalk.kakao.com/t/153370)입니다. 카카오맵에 `services` 라이브러리를 붙이지 말고, 지도에 적힌 가게 이름을 읽어 저장하지 마세요.
+- 카카오맵은 JavaScript SDK를 앱 안의 WebView로 띄웁니다. 네이티브 SDK는 Expo Go에 들어 있지 않아 쓰지 않습니다. 앱과 브라우저가 `kakaoMapPage.ts`의 같은 페이지를 씁니다.
+- 지도를 열면 보고 있는 자리가 카카오로 전해집니다. 개인정보 처리방침에 적어야 합니다. 카카오 로고와 저작권 표시는 가리지 않습니다.
 - 새 테이블에는 RLS 정책과 `supabase/tests/database`의 권한 테스트를 함께 추가합니다.
 
 ## 호스팅 Supabase로 옮길 때
@@ -93,4 +139,7 @@ tests/           통합 테스트와 모의 서점 서버
 5. 실제 사용자에게 메일을 보내려면 별도 SMTP 서비스를 연결합니다.
 6. `.env.local`을 호스팅 프로젝트의 주소와 공개용 키로 바꿉니다.
 7. `npx supabase functions deploy books`로 서버 함수를 올리고, `npx supabase secrets set --env-file supabase/functions/.env`로 키를 등록합니다.
-8. 출시 전에 CAPTCHA를 켜서 코드 대입과 메일 폭탄을 막습니다.
+8. `.env.import`를 호스팅 주소와 비밀 키로 바꿔 장소 데이터를 넣습니다.
+9. 출시 전에 CAPTCHA를 켜서 코드 대입과 메일 폭탄을 막습니다.
+10. 카카오맵의 무료 사용량과 운영정책을 다시 확인합니다. 지도 기능 자체에 돈을 받는 것은 허용되지 않습니다.
+11. 위치를 쓰는 서비스이므로 위치정보법에 따른 위치기반서비스사업 신고 대상인지 확인하고, 이용약관과 동의 화면을 준비합니다.

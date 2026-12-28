@@ -1,3 +1,4 @@
+import type { Place } from '@/features/places/place';
 import type { BookClass } from '@/theme';
 
 import type { LibraryEntry, ReadingStatus } from './entry';
@@ -12,6 +13,7 @@ export type RecordDraft = {
   totalPages: string;
   startedOn: string;
   finishedOn: string;
+  place: Place | null;
 };
 
 export type RecordChanges = {
@@ -23,6 +25,7 @@ export type RecordChanges = {
   total_pages?: number | null;
   started_on?: string | null;
   finished_on?: string | null;
+  place_id?: string | null;
 };
 
 type ParseResult = { ok: true; changes: RecordChanges } | { ok: false; message: string };
@@ -44,7 +47,15 @@ export function toDraft(entry: LibraryEntry, bookPages: number | null): RecordDr
     totalPages: String(entry.totalPages ?? bookPages ?? ''),
     startedOn: entry.startedOn ?? '',
     finishedOn: entry.finishedOn ?? '',
+    place: entry.place,
   };
+}
+
+export function hasChanged(saved: RecordDraft, edits: Partial<RecordDraft>): boolean {
+  const { place, ...fields } = edits;
+  // 같은 장소를 다시 골라도 거리처럼 저장하지 않는 값은 달라질 수 있다.
+  if (place !== undefined && place?.id !== saved.place?.id) return true;
+  return (Object.keys(fields) as (keyof typeof fields)[]).some((field) => fields[field] !== saved[field]);
 }
 
 export function toLocalDate(date: Date): string {
@@ -112,6 +123,7 @@ function toChanges(draft: RecordDraft, today: string): RecordChanges {
     total_pages: totalPages,
     started_on: startedOn,
     finished_on: finishedOn,
+    place_id: draft.place?.id ?? null,
   };
 }
 

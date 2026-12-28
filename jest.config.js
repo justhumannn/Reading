@@ -1,4 +1,4 @@
-/** app: 화면과 로직, server: Supabase 서버 함수. 로컬 Supabase가 필요한 테스트는 jest.integration.config.js에 있다. */
+/** app: 화면과 로직, server: Supabase 서버 함수와 관리용 스크립트. 로컬 Supabase가 필요한 테스트는 jest.integration.config.js에 있다. */
 const babelPreset = require.resolve('babel-preset-expo', { paths: [require.resolve('expo')] });
 
 module.exports = {
@@ -9,7 +9,7 @@ module.exports = {
     {
       displayName: 'server',
       testEnvironment: 'node',
-      testMatch: ['<rootDir>/supabase/functions/**/*.test.ts'],
+      testMatch: ['<rootDir>/supabase/functions/**/*.test.ts', '<rootDir>/scripts/**/*.test.ts'],
       transform: { '^.+\\.tsx?$': ['babel-jest', { presets: [babelPreset] }] },
     },
   ],
@@ -17,9 +17,11 @@ module.exports = {
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     'supabase/functions/**/*.ts',
+    'scripts/**/*.ts',
     '!src/app/**',
     '!**/*.test.{ts,tsx}',
     '!supabase/functions/books/{index,store}.ts',
+    '!scripts/places/import.ts',
   ],
   coverageThreshold: { global: { statements: 80, branches: 80, functions: 80, lines: 80 } },
 };

@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
+import { shouldLocateOnOpen } from '@/features/places/currentLocation';
+import { fetchRecentPlaces } from '@/features/places/placeService';
+import { makePlace } from '@/features/places/testPlaces';
 import { fetchBookDetails } from '@/features/search/bookService';
 import { makeBook } from '@/features/search/testBooks';
 import { confirm } from '@/lib/confirm';
@@ -13,6 +16,9 @@ import { customEdition, makeEntry } from './testEntries';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/features/search/bookService', () => ({ fetchBookDetails: jest.fn() }));
+jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+jest.mock('@/features/places/currentLocation', () => ({ LocationError: class extends Error {}, shouldLocateOnOpen: jest.fn(), getCurrentCoords: jest.fn() }));
+jest.mock('@/features/places/placeService', () => ({ fetchRecentPlaces: jest.fn() }));
 jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('@/lib/useLeaveGuard', () => ({ useLeaveGuard: () => (navigate: () => void) => navigate() }));
 jest.mock('./libraryService', () => ({ fetchEntry: jest.fn(), updateRecord: jest.fn(), removeEntry: jest.fn() }));
@@ -35,6 +41,7 @@ beforeEach(() => {
   jest.mocked(fetchBookDetails).mockResolvedValue([makeBook({ pages: 276 })]);
   jest.mocked(fetchPhotoUrls).mockResolvedValue({ 'entry-1': 'https://photo' });
   jest.mocked(confirm).mockResolvedValue(true);
+  jest.mocked(shouldLocateOnOpen).mockResolvedValue(false);
 });
 
 test('읽은 쪽수를 고쳐 저장한다', async () => {
@@ -176,4 +183,25 @@ test('지워진 기록이면 알려주고, 못 불러오면 다시 시도할 수
   await render(<QueryClientProvider client={client}><EntryScreen {...props} /></QueryClientProvider>);
   await press('다시 시도');
   expect(await screen.findByText('서재에 없는 책이에요')).toBeOnTheScreen();
+});
+
+test('읽은 장소를 골라 저장한다', async () => {
+  jest.mocked(fetchRecentPlaces).mockResolvedValue([makePlace()]);
+  await renderEntry();
+  await press('장소 고르기');
+  await press('모의커피 한바다점, 카페, 모의특별시 모의로 1');
+  expect(await screen.findByText('모의커피 한바다점')).toBeOnTheScreen();
+  await press('저장');
+  await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ place_id: 'place-1' })));
+});
+
+test('적어 둔 장소를 지울 수 있고, 읽고 싶은 책에는 장소를 묻지 않는다', async () => {
+  await renderEntry(makeEntry({ place: makePlace() }));
+  expect(await screen.findByText('모의커피 한바다점')).toBeOnTheScreen();
+  await press('장소 지우기');
+  expect(screen.queryByText('모의커피 한바다점')).toBeNull();
+  await press('저장');
+  await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ place_id: null })));
+  await userEvent.press(screen.getByRole('radio', { name: '읽고 싶음' }));
+  expect(screen.queryByText('읽은 장소')).toBeNull();
 });

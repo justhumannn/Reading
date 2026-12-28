@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { TextField } from '@/components/TextField';
+import { PlaceField } from '@/features/places/PlaceField';
 import { confirm } from '@/lib/confirm';
 import { useLeaveGuard } from '@/lib/useLeaveGuard';
 
@@ -13,7 +14,7 @@ import type { LibraryEntry, ReadingStatus } from './entry';
 import { GenreField } from './GenreField';
 import { removeEntry, updateRecord } from './libraryService';
 import { RatingInput } from './RatingInput';
-import { changeStatus, formatDateInput, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft, toLocalDate } from './recordDraft';
+import { changeStatus, formatDateInput, hasChanged, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft, toLocalDate } from './recordDraft';
 import { STATUS_LABELS } from './statusLabels';
 
 type Props = { entry: LibraryEntry; bookPages: number | null; onDone: () => void };
@@ -24,8 +25,7 @@ export function RecordForm({ entry, bookPages, onDone }: Props) {
   const [edits, setEdits] = useState<Partial<RecordDraft>>({});
   const saved = toDraft(entry, bookPages);
   const draft = { ...saved, ...edits };
-  const hasChanges = (Object.keys(edits) as (keyof RecordDraft)[]).some((field) => draft[field] !== saved[field]);
-  const leave = useLeaveGuard(hasChanges);
+  const leave = useLeaveGuard(hasChanged(saved, edits));
 
   const refresh = () => { queryClient.invalidateQueries({ queryKey: ['library'] }); };
   // 저장이 끝나기 전에 화면을 떠났으면 부르지 않도록, mutate에 직접 넘긴다.
@@ -84,6 +84,7 @@ function RecordFields({ draft, onEdit }: { draft: RecordDraft; onEdit: (changes:
         <DateField label="시작한 날" value={draft.startedOn} onChange={(startedOn) => onEdit({ startedOn })} />
         {isFinished && <DateField label="다 읽은 날" value={draft.finishedOn} onChange={(finishedOn) => onEdit({ finishedOn })} />}
       </View>
+      <PlaceField value={draft.place} onChange={(place) => onEdit({ place })} />
       <TextField label="독후감" value={draft.review} onChangeText={(review) => onEdit({ review })} multiline maxLength={MAX_REVIEW_LENGTH} />
     </>
   );

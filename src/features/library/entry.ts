@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
+import { placeSchema } from '@/features/places/place';
 import { bookClassSchema } from '@/features/search/contract';
 
 export const readingStatusSchema = z.enum(['want', 'reading', 'finished']);
 export type ReadingStatus = z.infer<typeof readingStatusSchema>;
 
 export const ENTRY_COLUMNS = `id, user_id, status, rating, review, genre, total_pages, current_page, started_on, finished_on, cover_photo_at, spine_photo_at,
-  edition:book_editions(id, source, source_item_id, isbn13, edition_label, title, author, publisher)`;
+  edition:book_editions(id, source, source_item_id, isbn13, edition_label, title, author, publisher),
+  place:places(id, source, name, category, address)`;
 
 const text = z.string().nullable();
 
@@ -26,6 +28,7 @@ export const entryRowSchema = z.object({
   edition: z.object({
     id: z.string(), source: z.enum(['yes24', 'nl', 'user']), source_item_id: text, isbn13: text, edition_label: text, title: text, author: text, publisher: text,
   }),
+  place: placeSchema.nullable(),
 }).transform((row) => ({
   id: row.id,
   userId: row.user_id,
@@ -49,6 +52,7 @@ export const entryRowSchema = z.object({
     author: row.edition.author,
     publisher: row.edition.publisher,
   },
+  place: row.place,
 }));
 
 /** 서재에 담은 책 한 권과 그 기록. */
