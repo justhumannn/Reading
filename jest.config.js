@@ -5,7 +5,7 @@ module.exports = {
   // 첫 화면 테스트는 모듈을 불러오느라 느려서, 바쁜 컴퓨터에서는 기본 5초를 넘기기도 한다.
   testTimeout: 15000,
   projects: [
-    { displayName: 'app', preset: 'jest-expo', testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'] },
+    { displayName: 'app', preset: 'jest-expo', testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'], setupFilesAfterEnv: ['<rootDir>/tests/setupApp.js'] },
     {
       displayName: 'server',
       testEnvironment: 'node',
@@ -19,9 +19,11 @@ module.exports = {
     'supabase/functions/**/*.ts',
     'scripts/**/*.ts',
     '!src/app/**',
+    '!src/lib/testQueryClient.tsx',
     '!**/*.test.{ts,tsx}',
     '!supabase/functions/**/{index,store}.ts',
     '!scripts/places/import.ts',
+    '!scripts/release/{check,buildSite}.ts',
   ],
   coverageThreshold: { global: { statements: 80, branches: 80, functions: 80, lines: 80 } },
 };

@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
+import { fetchConsents } from '@/features/account/accountService';
+import { DOCUMENT_VERSIONS } from '@/features/legal/documents';
 import { getCurrentCoords, LocationError, shouldLocateOnOpen } from '@/features/places/currentLocation';
 
 import { PlacesMapScreen } from './PlacesMapScreen';
@@ -16,6 +18,7 @@ jest.mock('react-native-webview', () => {
 });
 jest.mock('expo-location', () => ({}));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/account/accountService', () => ({ ...jest.requireActual('@/features/account/accountService'), fetchConsents: jest.fn(), giveConsent: jest.fn(), recordLocationUse: jest.fn() }));
 jest.mock('@/features/places/currentLocation', () => ({ ...jest.requireActual('@/features/places/currentLocation'), getCurrentCoords: jest.fn(), shouldLocateOnOpen: jest.fn() }));
 jest.mock('./sharingService', () => ({ fetchSharedPlaces: jest.fn(), countBlocked: jest.fn(), unblockAll: jest.fn() }));
 
@@ -33,6 +36,7 @@ beforeEach(() => {
   process.env.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY = 'mapkey1';
   jest.resetAllMocks();
   jest.mocked(shouldLocateOnOpen).mockResolvedValue(false);
+  jest.mocked(fetchConsents).mockResolvedValue({ location: DOCUMENT_VERSIONS.location });
   jest.mocked(getCurrentCoords).mockResolvedValue({ lat: 37.5, lng: 127 });
   jest.mocked(fetchSharedPlaces).mockResolvedValue([makeSharedPlace()]);
   jest.mocked(countBlocked).mockResolvedValue(0);

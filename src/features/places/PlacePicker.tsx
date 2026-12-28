@@ -48,7 +48,7 @@ export function PlacePicker({ onSelect, onCancel }: Props) {
   const [query, setQuery] = useState('');
   // 만들고 있는 장소의 처음 이름. 목록을 보고 있으면 null.
   const [newName, setNewName] = useState<string | null>(null);
-  const location = useCurrentCoords();
+  const location = useCurrentCoords('nearby');
   const { coords } = location;
   const { sections, emptyText, isFetching, error, retry } = usePlaceSections(query, coords);
 

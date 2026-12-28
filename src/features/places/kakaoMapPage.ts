@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
-import type { Coords } from './place';
+import { parsePageMessage, SEND_SCRIPT } from '@/components/pageMessage';
 
-/** 카카오 디벨로퍼스의 'JavaScript SDK 도메인'에 등록한 주소와 같아야 지도가 열린다. http이면 지도 그림도 http로 받아 휴대폰이 막는다. */
-export const MAP_PAGE_URL = 'https://localhost/';
+import type { Coords } from './place';
 
 /** 카카오맵은 단계가 작을수록 가깝다. 3단계는 1px이 1m이고, 한 단계마다 두 배로 넓어진다. */
 const STREET_LEVEL = 3;
@@ -14,43 +13,22 @@ const MAX_PIN_LEVEL = 5;
 /** 지도 코드의 일부만 받아지면 오류도 없이 빈 화면으로 남으므로, 이만큼 기다렸다가 실패로 친다. */
 const OPEN_TIMEOUT_MS = 15_000;
 
-const mapKeySchema = z.string().regex(/^[a-z0-9]+$/i);
 const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('moved'), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), level: z.number() }),
   z.object({ type: z.literal('failed') }),
 ]);
 
-/** 페이지에 그대로 끼워 넣는 값이므로 글자와 숫자만 받는다. */
-export function parseMapKey(value: string | undefined): string | null {
-  return mapKeySchema.safeParse(value).data ?? null;
-}
-
-/** 지도 페이지가 보낸 말. 우리가 보낸 말이 아니면 undefined. */
-export function parseMapMessage<T>(text: unknown, schema: z.ZodType<T>): T | undefined {
-  if (typeof text !== 'string') return undefined;
-  try {
-    return schema.safeParse(JSON.parse(text)).data;
-  } catch {
-    return undefined;
-  }
-}
-
 /** 핀이 가리키는 자리, 너무 넓게 보고 있으면 null, 지도를 열지 못했으면 'failed'. 우리가 보낸 말이 아니면 undefined. */
 export function readMapMessage(text: unknown): Coords | null | 'failed' | undefined {
-  const data = parseMapMessage(text, messageSchema);
+  const data = parsePageMessage(text, messageSchema);
   if (!data) return undefined;
   if (data.type === 'failed') return 'failed';
   return data.level <= MAX_PIN_LEVEL ? { lat: data.lat, lng: data.lng } : null;
 }
 
 /** 어느 지도에나 들어가는 코드. 지도를 열면 onOpen(map, maps)을 부른다. 앱과 따로 실행되므로 바깥 값을 쓰지 못하고, 옛 WebView를 위해 ES5로 쓴다. */
-const PAGE_SCRIPT = `
+const PAGE_SCRIPT = `${SEND_SCRIPT}
 var timer = setTimeout(fail, ${OPEN_TIMEOUT_MS});
-function send(message) {
-  var text = JSON.stringify(message);
-  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(text);
-  else window.parent.postMessage(text, window.location.origin);
-}
 function fail() {
   clearTimeout(timer);
   send({ type: 'failed' });

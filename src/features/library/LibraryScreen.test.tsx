@@ -3,7 +3,6 @@ import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/
 
 import { Image, useWindowDimensions } from 'react-native';
 
-import { signOut } from '@/features/auth/authService';
 import { fetchBookDetails } from '@/features/search/bookService';
 import { makeBook } from '@/features/search/testBooks';
 
@@ -13,7 +12,6 @@ import { LibraryScreen } from './LibraryScreen';
 import { fetchPhotoUrls } from './photoService';
 import { customEdition, makeEntry } from './testEntries';
 
-jest.mock('@/features/auth/authService', () => ({ signOut: jest.fn() }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('@/features/search/bookService', () => ({ fetchBookDetails: jest.fn() }));
@@ -27,7 +25,7 @@ const counts = (finished = 0, reading = 0) => ({ finished, reading, want: 0 });
 const toPage = (items: LibraryEntry[], hasMore = false, total = items.length) => ({ entries: items, hasMore, total });
 const EVERYTHING = { status: null, genre: null, from: null, to: null };
 const mockFontScale = (fontScale: number) => jest.mocked(useWindowDimensions).mockReturnValue({ width: 375, height: 812, scale: 2, fontScale });
-const props = { onFindBook: jest.fn(), onBrowsePlaces: jest.fn(), onOpenEntry: jest.fn() };
+const props = { onFindBook: jest.fn(), onBrowsePlaces: jest.fn(), onOpenAccount: jest.fn(), onOpenEntry: jest.fn() };
 
 async function renderLibrary() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -72,12 +70,11 @@ test('불러오지 못하면 다시 시도할 수 있다', async () => {
   expect(await screen.findByLabelText('완독 1권')).toBeOnTheScreen();
 });
 
-test('로그아웃이 실패하면 알려준다', async () => {
+test('내 계정을 연다', async () => {
   fetchCounts.mockResolvedValue(counts());
-  jest.mocked(signOut).mockResolvedValue({ ok: false, message: '인터넷 연결을 확인해 주세요.' });
   await renderLibrary();
-  await userEvent.press(await screen.findByRole('button', { name: '로그아웃' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('인터넷 연결을 확인해 주세요.');
+  await userEvent.press(await screen.findByRole('button', { name: '내 계정' }));
+  expect(props.onOpenAccount).toHaveBeenCalled();
 });
 
 test('책 찾기 화면을 열 수 있다', async () => {

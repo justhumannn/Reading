@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { PageFrame } from '@/components/PageFrame';
+import { parseMapKey } from '@/lib/publicKeys';
 import { colors, radius } from '@/theme';
 
-import { MapFrame } from './MapFrame';
-import { buildMapPage, parseMapKey, readMapMessage } from './kakaoMapPage';
+import { buildMapPage, readMapMessage } from './kakaoMapPage';
 import type { Coords } from './place';
 import { placeStyles } from './placeStyles';
 
@@ -38,7 +39,7 @@ export function PinMap({ start, onMove }: Props) {
   };
   return (
     <View style={styles.fill}>
-      <MapFrame html={html} onMessage={handleMessage} onFail={fail} />
+      <PageFrame title="지도" testID="map-frame" html={html} onMessage={handleMessage} onFail={fail} />
       <View style={styles.pin}>
         <View style={styles.head} />
         <View style={styles.stem} />

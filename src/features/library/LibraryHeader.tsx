@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { signOut } from '@/features/auth/authService';
 import { colors, fonts } from '@/theme';
 
 import type { ReadingStatus } from './entry';
@@ -25,22 +24,17 @@ type Props = {
   result: string | null;
   onFindBook: () => void;
   onBrowsePlaces: () => void;
+  onOpenAccount: () => void;
 };
 
-export function LibraryHeader({ counts, view, onChangeView, filter, onChangeFilter, filterError, result, onFindBook, onBrowsePlaces }: Props) {
-  const [signOutError, setSignOutError] = useState<string | null>(null);
+export function LibraryHeader({ counts, view, onChangeView, filter, onChangeFilter, filterError, result, onFindBook, onBrowsePlaces, onOpenAccount }: Props) {
   const [isFiltering, setIsFiltering] = useState(false);
-  const handleSignOut = async () => {
-    const signedOut = await signOut();
-    setSignOutError(signedOut.ok ? null : signedOut.message);
-  };
   return (
     <View style={styles.header}>
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={styles.title}>내 서재</Text>
-        <Button variant="plain" label="로그아웃" onPress={handleSignOut} />
+        <Button variant="plain" label="내 계정" onPress={onOpenAccount} />
       </View>
-      <ErrorMessage message={signOutError} />
       <Button label="책 찾기" onPress={onFindBook} />
       <View style={styles.links}><Button variant="plain" label="장소 둘러보기" onPress={onBrowsePlaces} /></View>
       {counts && <StatusCounts counts={counts} />}

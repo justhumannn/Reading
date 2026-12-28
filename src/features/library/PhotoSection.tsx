@@ -6,6 +6,7 @@ import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-c
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { confirm } from '@/lib/confirm';
+import { clearTempPhotos } from '@/lib/tempPhotos';
 import { colors, radius } from '@/theme';
 
 import type { CropArea } from './cropArea';
@@ -23,18 +24,24 @@ export function PhotoSection({ entry }: { entry: LibraryEntry }) {
   const [cropping, setCropping] = useState<{ kind: PhotoKind; photo: Photo } | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['library'] });
 
+  const finishCropping = () => {
+    setCropping(null);
+    clearTempPhotos();
+  };
+
   const pick = useMutation({
     mutationFn: async ({ kind, source }: { kind: PhotoKind; source: PhotoSource }) => {
       const photo = await pickPhoto(source);
       return photo && { kind, photo };
     },
     onSuccess: (picked) => setCropping(picked),
+    onError: clearTempPhotos,
   });
   const save = useMutation({
     mutationFn: async ({ kind, photo, area }: { kind: PhotoKind; photo: Photo; area: CropArea }) => savePhoto(entry, kind, await cropPhoto(photo, area)),
     onSuccess: async () => {
       await refresh();
-      setCropping(null);
+      finishCropping();
     },
   });
   const remove = useMutation({ mutationFn: (kind: PhotoKind) => deletePhoto(entry, kind), onSettled: refresh });
@@ -53,7 +60,7 @@ export function PhotoSection({ entry }: { entry: LibraryEntry }) {
   const closeCropper = () => {
     if (save.isPending) return;
     save.reset();
-    setCropping(null);
+    finishCropping();
   };
 
   return (

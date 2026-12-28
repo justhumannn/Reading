@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { parseMapKey } from '@/features/places/kakaoMapPage';
-import { MapFrame } from '@/features/places/MapFrame';
+import { PageFrame } from '@/components/PageFrame';
+import { parseMapKey } from '@/lib/publicKeys';
 import { MapNotice } from '@/features/places/PinMap';
 import type { Coords } from '@/features/places/place';
 
@@ -41,5 +41,5 @@ export function PlacesMap({ start, places, onView, onPick }: Props) {
     }
   };
   // 페이지가 열리기 전에 보낸 핀은 사라지므로, 첫 범위를 받은 뒤에 보낸다.
-  return <MapFrame html={html} message={status === 'open' ? toPins(places) : null} onMessage={handleMessage} onFail={() => setStatus('failed')} />;
+  return <PageFrame title="지도" testID="map-frame" html={html} message={status === 'open' ? toPins(places) : null} onMessage={handleMessage} onFail={() => setStatus('failed')} />;
 }

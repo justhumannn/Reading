@@ -94,19 +94,21 @@ ipconfig getifaddr en0           # 예: 192.168.0.10 → http://192.168.0.10:543
 | `npm test` | 화면과 로직 | 필요 없음 |
 | `npm run test:coverage` | 커버리지 80% 이상 | 필요 없음 |
 | `npm run test:db` | 테이블 제약 조건과 접근 권한 | 필요 |
-| `npm run test:integration` | 메일 코드 로그인, 계정 간 기록과 사진 격리, 사진 올리기, 장소 만들기와 찾기, 책 공개와 신고·차단, 책 검색과 담기 | 필요. `mock:books`와 `functions:mock`도 켜 둔다 |
+| `npm run test:integration` | 메일 코드 로그인, 계정 간 기록과 사진 격리, 사진 올리기, 장소 만들기와 찾기, 책 공개와 신고·차단, 책 검색과 담기, 동의와 계정 삭제 | 필요. `mock:books`와 `functions:mock`도 켜 둔다 |
 | `npm run typecheck` | 타입 | 필요 없음 |
 
 ## 구조
 
 ```
 src/app/         화면 경로 (로그인 여부에 따라 접근을 막음)
-src/features/    기능별 화면과 로직 (auth, library, places, search, sharing)
+src/features/    기능별 화면과 로직 (account, auth, legal, library, places, search, sharing)
 src/components/  공용 UI
 src/lib/         Supabase 연결, 환경 변수, 보안 저장소
 supabase/        DB 마이그레이션, 권한 테스트, 메일 템플릿
 supabase/functions/books/  서점 API를 대신 부르는 서버 함수. contract.ts는 앱도 함께 쓴다
 supabase/functions/covers/ 공개된 책의 표지를 이름과 시각 없이 내주는 서버 함수
+supabase/functions/delete-account/ 사진까지 모두 지우는 계정 삭제 함수
+scripts/release/ 출시 확인과, 스토어에 적을 웹 페이지 만들기
 scripts/places/  공공데이터 CSV를 장소 표에 넣는 스크립트
 tests/           통합 테스트와 모의 서점 서버
 ```
@@ -133,6 +135,10 @@ tests/           통합 테스트와 모의 서점 서버
 - 카카오와 네이버의 장소 검색 결과는 약관상 저장할 수 없으므로 쓰지 않습니다. 카카오맵에서 핀으로 맞춘 자리를 저장해도 되는 것은 [장소 검색이나 주소 변환을 섞지 않기 때문](https://devtalk.kakao.com/t/153370)입니다. 카카오맵에 `services` 라이브러리를 붙이지 말고, 지도에 적힌 가게 이름을 읽어 저장하지 마세요.
 - 카카오맵은 JavaScript SDK를 앱 안의 WebView로 띄웁니다. 네이티브 SDK는 Expo Go에 들어 있지 않아 쓰지 않습니다. 앱과 브라우저가 `kakaoMapPage.ts`의 같은 페이지를 씁니다.
 - 지도를 열면 보고 있는 자리가 카카오로 전해집니다. 개인정보 처리방침에 적어야 합니다. 카카오 로고와 저작권 표시는 가리지 않습니다.
+- 현재 위치는 `useCurrentCoords`로만 읽습니다. 위치기반서비스 이용약관에 동의했는지 확인하고, 쓴 시각과 용도를 `location_uses`에 남긴 뒤에만 좌표를 내줍니다. 어디였는지는 적지 않고, 기록은 6개월 뒤 저절로 지워집니다.
+- 모으는 정보나 맡기는 곳이 바뀌면 `src/features/legal`의 글도 함께 고칩니다. 약관이 바뀌면 `documents.ts`의 `DOCUMENT_VERSIONS`에서 날짜를 올립니다. 그러면 다음에 앱을 열 때 다시 동의를 받습니다.
+- 사용자의 정보를 담는 테이블은 `auth.users`가 지워질 때 함께 지워지게(`on delete cascade`) 만듭니다. 파일은 저절로 지워지지 않으므로 `delete-account` 함수에 추가합니다.
+- 사진을 고르거나 다듬으면 기기에 사본이 남습니다. 다 쓴 뒤 `clearTempPhotos`를 부릅니다.
 - 새 테이블에는 RLS 정책과 `supabase/tests/database`의 권한 테스트를 함께 추가합니다.
 
 ## 신고 살펴보기
@@ -154,17 +160,47 @@ update public.library_entries set hidden_at = null where id = '기록 번호';
 
 문제가 있으면 그대로 둡니다. 신고를 살펴본 것으로 표시하면 지우고 다시 담은 책이 가려지지 않습니다. 세 사람이 되기 전에 가리려면 `hidden_at`에 `now()`를 넣습니다.
 
+계정을 지우면 그 사람에 대한 신고와 차단도 함께 지워집니다. 신고된 사람이 다시 가입하면 이어서 셀 수 없으므로, 신고는 쌓아 두지 말고 바로 살펴봅니다.
+
+## 공개하지 못하게 할 낱말
+
+책의 제목·지은이처럼 사용자가 직접 적은 정보와 직접 지은 장소 이름에 이 낱말이 들어 있으면 공개되지 않습니다. 처음에는 몇 개만 들어 있으니 SQL Editor에서 채웁니다.
+
+```sql
+insert into public.blocked_words (word) values ('막을 낱말') on conflict do nothing;
+```
+
 ## 호스팅 Supabase로 옮길 때
 
 1. `npx supabase login` 후 `npx supabase link`로 프로젝트를 연결합니다.
 2. `npx supabase db push`로 마이그레이션을 적용합니다. 사진 버킷도 함께 만들어집니다.
 3. 대시보드의 인증 설정을 `supabase/config.jsonc`와 맞춥니다. 메일 확인(Confirm email)을 켜고, 코드 길이는 6자리, 만료는 600초, 재전송 간격은 60초로 둡니다. `db push`로는 이 설정이 옮겨지지 않습니다.
 4. 대시보드의 "Magic link"와 "Confirm sign up" 메일 템플릿을 `supabase/templates/login-code.html` 내용으로 바꿉니다.
-5. 실제 사용자에게 메일을 보내려면 별도 SMTP 서비스를 연결합니다.
+5. 실제 사용자에게 메일을 보내려면 대시보드의 인증 설정에서 별도 SMTP 서비스를 연결합니다. 비밀번호는 대시보드에만 넣습니다.
 6. `.env.local`을 호스팅 프로젝트의 주소와 공개용 키로 바꿉니다.
-7. `npx supabase functions deploy books covers`로 서버 함수를 올리고, `npx supabase secrets set --env-file supabase/functions/.env`로 키를 등록합니다.
+7. `npx supabase functions deploy books covers delete-account`로 서버 함수를 올리고, `npx supabase secrets set --env-file supabase/functions/.env`로 키를 등록합니다.
 8. `.env.import`를 호스팅 주소와 비밀 키로 바꿔 장소 데이터를 넣습니다.
-9. 출시 전에 CAPTCHA를 켜서 코드 대입과 메일 폭탄을 막습니다.
+9. 코드 대입과 메일 폭탄을 막는 CAPTCHA를 켭니다. [Cloudflare Turnstile](https://dash.cloudflare.com)에서 도메인을 `localhost`로 해 위젯을 만들고, 비밀 키는 Supabase 대시보드의 인증 설정(CAPTCHA protection)에, 사이트 키는 앱의 `EXPO_PUBLIC_TURNSTILE_SITE_KEY`에 넣습니다. 대시보드만 켜면 사이트 키가 없는 앱에서 로그인이 되지 않으므로, 앱을 먼저 내보냅니다. 켠 뒤에는 증표 없이 코드를 요청했을 때 거절되는지 확인합니다.
 10. 카카오맵의 무료 사용량과 운영정책을 다시 확인합니다. 지도 기능 자체에 돈을 받는 것은 허용되지 않습니다.
-11. 위치를 쓰는 서비스이므로 위치정보법에 따른 위치기반서비스사업 신고 대상인지 확인하고, 이용약관과 동의 화면을 준비합니다.
-12. 이용자가 올린 글과 사진을 남에게 보여주므로, 부적절한 콘텐츠를 금지하는 이용약관과 문의처를 준비하고 신고를 살펴볼 사람과 주기를 정합니다.
+
+## 스토어에 올리기
+
+두 스토어 모두 성인의 개발자 계정이 필요합니다. [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435)는 만 18세 이상이 25달러를 한 번 내고, [Apple](https://developer.apple.com/programs/enroll/)은 미성년자이면 보호자가 가입해 계정을 공유하게 합니다.
+
+1. **운영자 정보:** `src/features/legal/operator.ts`를 채웁니다. 앱과 웹에 **그대로 공개**되므로 미성년자의 집 주소와 전화번호는 넣지 말고, 운영을 맡을 어른이나 기관의 것을 넣습니다.
+2. **법률 확인:** 약관과 처리방침은 초안입니다. 운영을 맡을 어른이 읽고 고칩니다. 현재 위치를 쓰므로 위치기반서비스사업 신고가 필요한지 방송미디어통신위원회나 전문가에게 확인하고, 필요하면 신고부터 합니다.
+3. **웹 페이지:** `npm run site:build`로 `dist/site`를 만들어 정적 호스팅에 올립니다. `privacy.html`은 두 스토어의 개인정보 처리방침 주소로, `delete-account.html`은 Google Play의 계정 삭제 주소로 적습니다. 글을 고치면 다시 올립니다.
+4. **앱 이름표:** `app.json`의 `com.justhumannn.reading`은 처음 올린 뒤에는 바꿀 수 없습니다. 바꾸려면 그 전에 바꿉니다.
+5. **빌드 설정:** [EAS](https://docs.expo.dev/build/setup/)에서 프로젝트를 만들고, production 환경에 `.env.example`의 변수를 넣습니다. 모두 앱에 들어가는 공개용 값입니다.
+6. **확인과 빌드:** production 빌드는 빠진 설정이 있으면 스스로 멈춥니다. 내 컴퓨터에서 미리 볼 수도 있습니다.
+
+   ```bash
+   npm run release:check
+   ```
+
+   ```bash
+   npx eas-cli build --profile production --platform all
+   ```
+7. **시험:** 새로 만든 개인 Google Play 계정은 [12명 이상이 14일 동안 이어서 시험](https://support.google.com/googleplay/android-developer/answer/14151465)해야 정식으로 낼 수 있습니다. iOS는 TestFlight로 먼저 봅니다.
+8. **심사용 계정:** 메일 코드로만 로그인하므로, 심사하는 사람이 들어갈 방법을 심사 메모에 적어야 합니다.
+9. **신고 담당:** 신고를 살펴볼 사람과 주기를 정합니다. 두 스토어 모두 제때 처리하기를 요구합니다.

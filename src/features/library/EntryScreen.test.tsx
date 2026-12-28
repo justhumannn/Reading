@@ -7,6 +7,7 @@ import { makePlace } from '@/features/places/testPlaces';
 import { fetchBookDetails } from '@/features/search/bookService';
 import { makeBook } from '@/features/search/testBooks';
 import { confirm } from '@/lib/confirm';
+import { clearTempPhotos } from '@/lib/tempPhotos';
 
 import { EntryScreen } from './EntryScreen';
 import { fetchEntry, removeEntry, updateRecord } from './libraryService';
@@ -22,6 +23,7 @@ jest.mock('@/features/places/placeService', () => ({ fetchRecentPlaces: jest.fn(
 jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('@/lib/useLeaveGuard', () => ({ useLeaveGuard: () => (navigate: () => void) => navigate() }));
 jest.mock('./libraryService', () => ({ fetchEntry: jest.fn(), updateRecord: jest.fn(), removeEntry: jest.fn() }));
+jest.mock('@/lib/tempPhotos', () => ({ clearTempPhotos: jest.fn() }));
 jest.mock('./photoPicker', () => ({ pickPhoto: jest.fn(), cropPhoto: jest.fn() }));
 jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), savePhoto: jest.fn(), deletePhoto: jest.fn(), fetchPhotoUrls: jest.fn() }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -149,6 +151,7 @@ test('표지를 찍어 자르고 저장한다', async () => {
   await press('표지 사진 찍기');
   await press('이대로 쓰기');
   await waitFor(() => expect(savePhoto).toHaveBeenCalledWith(makeEntry(), 'cover', 'anBlZw=='));
+  await waitFor(() => expect(clearTempPhotos).toHaveBeenCalled());
   expect(pickPhoto).toHaveBeenCalledWith('camera');
   await waitFor(() => expect(screen.queryByRole('button', { name: '이대로 쓰기' })).toBeNull());
 });

@@ -6,20 +6,23 @@ import { BookPile } from '@/components/BookPile';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { TextField } from '@/components/TextField';
+import { MIN_AGE } from '@/features/legal/documents';
 import { colors, fonts } from '@/theme';
 
 import { LOGIN_CODE_LENGTH, requestLoginCode, verifyLoginCode } from './authService';
+import { useCaptcha } from './useCaptcha';
 import { useCountdown } from './useCountdown';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-export function SignInScreen() {
+export function SignInScreen({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const cooldown = useCountdown();
+  const captcha = useCaptcha();
   // 버튼과 키보드의 완료 키가 잇따라 눌려도 요청은 한 번만 보낸다.
   const isRequestInFlight = useRef(false);
 
@@ -34,8 +37,13 @@ export function SignInScreen() {
   };
 
   const sendCode = async (address: string) => {
-    const result = await runOnce(() => requestLoginCode(address));
+    if (captcha.blockedBy) {
+      setErrorMessage(captcha.blockedBy);
+      return;
+    }
+    const result = await runOnce(() => requestLoginCode(address, captcha.token));
     if (!result) return;
+    captcha.renew();
     setErrorMessage(result.ok ? null : result.message);
     if (!result.ok) return;
     setSentTo(result.email);
@@ -76,7 +84,8 @@ export function SignInScreen() {
                 />
                 <ErrorMessage message={errorMessage} />
                 <Button label="로그인 코드 받기" isBusy={isBusy} onPress={() => sendCode(email)} />
-                <Text style={styles.hint}>처음이라면 이 이메일로 바로 가입돼요.</Text>
+                <Text style={styles.hint}>{`처음이라면 이 이메일로 바로 가입돼요. 만 ${MIN_AGE}세 이상만 가입할 수 있어요.`}</Text>
+                <View style={styles.links}><Button variant="plain" label="개인정보 처리방침" onPress={onOpenPrivacy} /></View>
               </View>
             ) : (
               <View style={styles.form}>
@@ -104,6 +113,7 @@ export function SignInScreen() {
                 <Button variant="plain" label="다른 이메일 쓰기" disabled={isBusy} onPress={goBackToEmail} />
               </View>
             )}
+            {captcha.widget && <View style={styles.captcha}>{captcha.widget}</View>}
           </View>
           <BookPile />
         </ScrollView>
@@ -118,5 +128,8 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 48, paddingBottom: 40 },
   title: { marginBottom: 32, color: colors.ink, fontFamily: fonts.heading, fontSize: 42, lineHeight: 56 },
   form: { gap: 14 },
+  captcha: { marginTop: 14 },
+  // 버튼의 안쪽 여백만큼 당겨 글자를 왼쪽에 맞춘다.
+  links: { alignItems: 'flex-start', marginLeft: -12, marginTop: -8 },
   hint: { color: colors.inkMuted, fontSize: 15, lineHeight: 22 },
 });

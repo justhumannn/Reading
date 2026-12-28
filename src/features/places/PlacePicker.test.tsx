@@ -2,6 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
+import { ConsentWithdrawnError, fetchConsents, giveConsent, recordLocationUse } from '@/features/account/accountService';
+import { DOCUMENT_VERSIONS } from '@/features/legal/documents';
+import { confirm } from '@/lib/confirm';
+
 import { getCurrentCoords, shouldLocateOnOpen, LocationError } from './currentLocation';
 import { PlacePicker } from './PlacePicker';
 import { createPlace, fetchNearbyPlaces, fetchRecentPlaces, searchPlaces } from './placeService';
@@ -9,8 +13,10 @@ import { makePlace } from './testPlaces';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('expo-location', () => ({}));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/account/accountService', () => ({ ...jest.requireActual('@/features/account/accountService'), fetchConsents: jest.fn(), giveConsent: jest.fn(), recordLocationUse: jest.fn() }));
 jest.mock('./currentLocation', () => ({ ...jest.requireActual('./currentLocation'), getCurrentCoords: jest.fn(), shouldLocateOnOpen: jest.fn() }));
 jest.mock('./placeService', () => ({
   ...jest.requireActual('./placeService'), createPlace: jest.fn(), fetchNearbyPlaces: jest.fn(), fetchRecentPlaces: jest.fn(), searchPlaces: jest.fn(),
@@ -36,6 +42,7 @@ beforeEach(() => {
   process.env.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY = 'mapkey1';
   jest.resetAllMocks();
   jest.mocked(shouldLocateOnOpen).mockResolvedValue(false);
+  jest.mocked(fetchConsents).mockResolvedValue({ location: DOCUMENT_VERSIONS.location });
   jest.mocked(getCurrentCoords).mockResolvedValue(HERE);
   jest.mocked(fetchRecentPlaces).mockResolvedValue([]);
   jest.mocked(fetchNearbyPlaces).mockResolvedValue([makePlace({ name: '가까운 책방', category: '서점', distanceM: 40 })]);
@@ -305,5 +312,57 @@ describe('직접 만들기', () => {
     await openNew();
     await press('돌아가기');
     expect(await screen.findByText('어디에서 읽었나요?')).toBeOnTheScreen();
+  });
+});
+
+describe('위치 이용 동의', () => {
+  beforeEach(() => {
+    jest.mocked(shouldLocateOnOpen).mockResolvedValue(true);
+    jest.mocked(fetchConsents).mockResolvedValue({});
+  });
+
+  test('동의하지 않았으면 화면을 열어도 위치를 쓰거나 묻지 않는다', async () => {
+    await renderPicker();
+    expect(await screen.findByRole('button', { name: '내 주변 장소 다시 찾기' })).toBeEnabled();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(getCurrentCoords).not.toHaveBeenCalled();
+  });
+
+  test('단추를 눌러 동의하면 동의를 저장한 뒤 위치를 쓰고, 쓴 사실을 남긴다', async () => {
+    jest.mocked(confirm).mockResolvedValue(true);
+    await renderPicker();
+    await press('내 주변 장소 다시 찾기');
+    expect(await screen.findByRole('button', { name: /가까운 책방/ })).toBeOnTheScreen();
+    expect(giveConsent).toHaveBeenCalledWith('location', DOCUMENT_VERSIONS.location);
+    expect(recordLocationUse).toHaveBeenCalledWith('nearby');
+  });
+
+  test('동의하지 않으면 위치를 쓰지 않고 까닭을 알린다', async () => {
+    jest.mocked(confirm).mockResolvedValue(false);
+    await renderPicker();
+    await press('내 주변 장소 다시 찾기');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/동의해야 지금 위치를 쓸 수 있어요/);
+    expect(getCurrentCoords).not.toHaveBeenCalled();
+    expect(giveConsent).not.toHaveBeenCalled();
+  });
+
+  test('다른 기기에서 동의를 거뒀으면, 다시 누를 때 새로 묻는다', async () => {
+    jest.mocked(fetchConsents).mockResolvedValueOnce({ location: DOCUMENT_VERSIONS.location });
+    jest.mocked(recordLocationUse).mockRejectedValueOnce(new ConsentWithdrawnError());
+    jest.mocked(confirm).mockResolvedValue(true);
+    await renderPicker();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/다른 기기에서/);
+    expect(confirm).not.toHaveBeenCalled();
+    await press('내 주변 장소 다시 찾기');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: /가까운 책방/ })).toBeOnTheScreen();
+  });
+
+  test('쓴 사실을 남기지 못하면 위치도 쓰지 않는다', async () => {
+    jest.mocked(fetchConsents).mockResolvedValue({ location: DOCUMENT_VERSIONS.location });
+    jest.mocked(recordLocationUse).mockRejectedValue(new Error('위치를 쓰지 못했어요.'));
+    await renderPicker();
+    expect(await screen.findByRole('alert')).toHaveTextContent('위치를 쓰지 못했어요.');
+    expect(fetchNearbyPlaces).not.toHaveBeenCalled();
   });
 });

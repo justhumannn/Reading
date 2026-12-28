@@ -1,4 +1,6 @@
-import { buildMapPage, parseMapKey, readMapMessage } from './kakaoMapPage';
+import { parseMapKey } from '@/lib/publicKeys';
+
+import { buildMapPage, readMapMessage } from './kakaoMapPage';
 
 test('지도 키는 글자와 숫자만 받는다', () => {
   expect(parseMapKey('abc123XYZ')).toBe('abc123XYZ');

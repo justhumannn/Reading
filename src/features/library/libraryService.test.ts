@@ -79,6 +79,12 @@ test('저장에 실패하거나 이미 지워진 기록이면 알려준다', asy
   await expect(updateRecord('entry-1', { status: 'want', genre: null })).rejects.toThrow(/저장하지 못했어요/);
 });
 
+test('공개할 수 없는 낱말이 있으면 무엇을 고쳐야 하는지 알려준다', async () => {
+  mockQuery({ data: null, error: { code: 'RD001' } });
+  await expect(updateRecord('entry-1', { status: 'want', genre: null })).rejects.toThrow(/나만 보기/);
+  await expect(updateCustomBook('edition-2', { title: 'x', author: null, publisher: null })).rejects.toThrow(/공개할 수 없는 낱말/);
+});
+
 test('직접 등록한 책의 정보를 고친다', async () => {
   const query = mockQuery({ data: { id: 'edition-2' }, error: null });
   await updateCustomBook('edition-2', { title: '고친 제목', author: null, publisher: null });

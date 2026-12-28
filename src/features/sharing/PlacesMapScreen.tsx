@@ -28,7 +28,7 @@ function describeResult(count: number): string {
 /** 사람들이 읽은 책을 놓아 둔 장소를 지도와 목록으로 둘러본다. */
 export function PlacesMapScreen({ onOpenPlace }: { onOpenPlace: (placeId: string) => void }) {
   const mapHeight = useWindowDimensions().height * MAP_HEIGHT_RATIO;
-  const location = useCurrentCoords();
+  const location = useCurrentCoords('map');
   const [bounds, setBounds] = useState<Bounds | null>(null);
   // 지도를 움직이는 동안 핀이 깜빡이지 않도록, 새 결과가 올 때까지 전의 것을 보여준다.
   const { data: places, isError, isFetching, refetch } = useQuery({

@@ -20,7 +20,7 @@ import { useLibraryBooks } from './useLibraryBooks';
 
 const MAX_WIDTH = 640;
 
-type Props = { onFindBook: () => void; onBrowsePlaces: () => void; onOpenEntry: (entryId: string) => void };
+type Props = { onFindBook: () => void; onBrowsePlaces: () => void; onOpenAccount: () => void; onOpenEntry: (entryId: string) => void };
 
 function useEntries(query: LibraryQuery) {
   const list = useInfiniteQuery({
@@ -34,7 +34,7 @@ function useEntries(query: LibraryQuery) {
   return { list, entries, total: list.data?.pages[0]?.total };
 }
 
-export function LibraryScreen({ onFindBook, onBrowsePlaces, onOpenEntry }: Props) {
+export function LibraryScreen({ onFindBook, onBrowsePlaces, onOpenAccount, onOpenEntry }: Props) {
   const screenWidth = Math.min(useWindowDimensions().width, MAX_WIDTH);
   const [view, setView] = useState<LibraryView>('covers');
   const [filter, setFilter] = useState(NO_FILTER);
@@ -81,6 +81,7 @@ export function LibraryScreen({ onFindBook, onBrowsePlaces, onOpenEntry }: Props
               result={filterText && total !== undefined ? `${filterText}: ${total}권` : filterText}
               onFindBook={onFindBook}
               onBrowsePlaces={onBrowsePlaces}
+              onOpenAccount={onOpenAccount}
             />
             {isTower && credit}
           </>

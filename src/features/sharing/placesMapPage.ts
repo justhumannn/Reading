@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { buildKakaoPage, parseMapMessage, toMapStart } from '@/features/places/kakaoMapPage';
+import { parsePageMessage } from '@/components/pageMessage';
+import { buildKakaoPage, toMapStart } from '@/features/places/kakaoMapPage';
 import type { Coords } from '@/features/places/place';
 import { colors, radius } from '@/theme';
 
@@ -16,7 +17,7 @@ const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('failed') }),
 ]);
 
-export const readPlacesMessage = (text: unknown) => parseMapMessage(text, messageSchema);
+export const readPlacesMessage = (text: unknown) => parsePageMessage(text, messageSchema);
 
 /** 지도에는 번호와 자리, 권수만 보낸다. 이용자가 지은 이름은 앱의 목록에서만 보여준다. */
 export function toPins(places: SharedPlace[]): string {

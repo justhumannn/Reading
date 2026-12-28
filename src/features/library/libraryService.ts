@@ -12,6 +12,9 @@ export type { ReadingStatus };
 
 const PAGE_SIZE = 20;
 const SAVE_FAILED = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
+/** 공개한 책 정보나 장소 이름에 쓸 수 없는 낱말이 있다. */
+const BLOCKED_WORD = 'RD001';
+const HAS_BLOCKED_WORD = '책 정보나 장소 이름에 공개할 수 없는 낱말이 있어요. 고치거나 ‘나만 보기’로 바꿔 주세요.';
 const PHOTO_KINDS: PhotoKind[] = ['cover', 'spine'];
 
 /** 누구의 기록인지는 서버의 접근 권한(RLS)이 가려 주므로 사용자 조건을 따로 걸지 않는다. */
@@ -52,12 +55,12 @@ export async function fetchEntry(id: string): Promise<LibraryEntry | null> {
 
 export async function updateRecord(id: string, changes: RecordChanges): Promise<void> {
   const { data, error } = await supabase.from('library_entries').update(changes).eq('id', id).select('id').maybeSingle();
-  if (error || !data) throw new Error(SAVE_FAILED);
+  if (error || !data) throw new Error(error?.code === BLOCKED_WORD ? HAS_BLOCKED_WORD : SAVE_FAILED);
 }
 
 export async function updateCustomBook(editionId: string, fields: BookInfo): Promise<void> {
   const { data, error } = await supabase.from('book_editions').update(fields).eq('id', editionId).select('id').maybeSingle();
-  if (error || !data) throw new Error(SAVE_FAILED);
+  if (error || !data) throw new Error(error?.code === BLOCKED_WORD ? HAS_BLOCKED_WORD : SAVE_FAILED);
 }
 
 /**
