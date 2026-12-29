@@ -1,17 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ChoiceGroup } from '@/components/ChoiceGroup';
-import { ErrorMessage } from '@/components/ErrorMessage';
+import { DropdownChoice } from '@/components/DropdownChoice';
 import { colors, fonts, radius } from '@/theme';
 
-import type { LibraryFilter } from './libraryFilter';
+import { canChoosePeriod, type LibraryFilter, type Period, PERIOD_LABELS } from './libraryFilter';
 import { listStyles } from './listStyles';
-import { PeriodField } from './PeriodField';
+import { CustomPeriod } from './PeriodField';
+import { STATUS_LABELS } from './statusLabels';
 
-export type HomeView = 'tower' | 'covers';
-const VIEW_LABELS: readonly (readonly [HomeView, string])[] = [['tower', '책 탑'], ['covers', '표지']];
+export type HomeView = 'tower' | 'shelf' | 'covers';
+const VIEW_LABELS: readonly (readonly [HomeView, string])[] = [['tower', '책 탑'], ['shelf', '책장'], ['covers', '표지']];
+const STATUS_FILTERS: readonly (readonly [LibraryFilter['status'], string])[] = [['all', '전체'], ...STATUS_LABELS];
+/** 옆의 읽기 상태도 ‘전체’일 수 있으므로, 무엇의 전체인지 적는다. */
+const PERIOD_FILTERS = PERIOD_LABELS.map(([period, label]): [Period, string] => [period, period === 'all' ? '전체 기간' : label]);
 const ICON_SIZE = 24;
 
 type Props = {
@@ -20,15 +23,16 @@ type Props = {
   filter: LibraryFilter;
   onChangeFilter: (changes: Partial<LibraryFilter>) => void;
   filterError: string | null;
-  /** 걸어 둔 기간. 전체 기간이면 null이다. */
-  period: string | null;
+  /** 지금 보고 있는 책의 읽기 상태와 기간. */
+  shown: string;
   total: number | undefined;
   onFindBook: () => void;
   onScan: () => void;
+  /** 제목 옆에 두는, 책장을 넘기는 단추. */
+  bookcaseNav?: ReactNode;
 };
 
-export function HomeHeader({ view, onChangeView, filter, onChangeFilter, filterError, period, total, onFindBook, onScan }: Props) {
-  const [isChoosing, setIsChoosing] = useState(false);
+export function HomeHeader({ view, onChangeView, filter, onChangeFilter, filterError, shown, total, onFindBook, onScan, bookcaseNav }: Props) {
   return (
     <View style={[listStyles.section, styles.header]}>
       <View style={styles.finder}>
@@ -40,20 +44,19 @@ export function HomeHeader({ view, onChangeView, filter, onChangeFilter, filterE
           <Ionicons name="barcode-outline" size={28} color={colors.ink} />
         </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`다 읽은 때 고르기, ${period ?? '전체'}${total === undefined ? '' : `, ${total}권`}`}
-        accessibilityState={{ expanded: isChoosing }}
-        aria-expanded={isChoosing}
-        onPress={() => setIsChoosing(!isChoosing)}
-        style={({ pressed }) => [styles.period, pressed && styles.pressed]}
-      >
-        <Text style={styles.periodText}>{period ?? '전체 보기'}</Text>
-        {total !== undefined && <Text style={styles.total}>{total}권</Text>}
-        <Ionicons name={isChoosing ? 'chevron-up' : 'chevron-down'} size={20} color={colors.ink} />
-      </Pressable>
-      {isChoosing ? <PeriodField filter={filter} error={filterError} onChange={onChangeFilter} /> : <ErrorMessage message={filterError} />}
-      <ChoiceGroup label="보기 방식" options={VIEW_LABELS} value={view} onChange={onChangeView} />
+      <View style={styles.heading}>
+        <View accessible accessibilityRole="header" accessibilityLabel={`${shown}${total === undefined ? '' : `, ${total}권`}`} accessibilityLiveRegion="polite" style={styles.shown}>
+          <Text style={styles.shownText}>{shown}</Text>
+          {total !== undefined && <Text style={styles.total}>{total}권</Text>}
+        </View>
+        {bookcaseNav}
+      </View>
+      <View style={styles.choices}>
+        <DropdownChoice label="읽기 상태" options={STATUS_FILTERS} value={filter.status} onChange={(status) => onChangeFilter({ status })} />
+        {canChoosePeriod(filter) && <DropdownChoice label="다 읽은 때" options={PERIOD_FILTERS} value={filter.period} onChange={(period) => onChangeFilter({ period })} />}
+        <DropdownChoice label="보기 방식" options={VIEW_LABELS} value={view} onChange={onChangeView} />
+      </View>
+      {canChoosePeriod(filter) && <CustomPeriod filter={filter} error={filterError} onChange={onChangeFilter} />}
     </View>
   );
 }
@@ -66,7 +69,10 @@ const styles = StyleSheet.create({
   // 그림의 여백만큼 당겨 오른쪽 끝을 맞춘다.
   scan: { width: 48, height: 48, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
-  period: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignSelf: 'flex-start', columnGap: 8 },
-  periodText: { color: colors.ink, fontFamily: fonts.heading, fontSize: 24, lineHeight: 34 },
+  // 단추가 생겨도 책장이 아래로 밀리지 않게 제목과 한 줄에 두고, 좁거나 글자가 크면 다음 줄로 넘긴다.
+  heading: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  shown: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  shownText: { flexShrink: 1, color: colors.ink, fontFamily: fonts.heading, fontSize: 24, lineHeight: 34 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   total: { color: colors.inkMuted, fontSize: 18, fontVariant: ['tabular-nums'] },
 });

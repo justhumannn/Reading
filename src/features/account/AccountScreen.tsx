@@ -43,6 +43,7 @@ export function AccountScreen({ email, onOpenDocument }: Props) {
           {OPERATOR.email && <View style={styles.link}><ExternalLink label={`문의: ${OPERATOR.email}`} url={`mailto:${OPERATOR.email}`} /></View>}
           <Text style={styles.hint}>{`버전 ${Constants.expoConfig?.version ?? ''}`}</Text>
         </Section>
+        <Section title="정보 출처"><DataSources /></Section>
         <Section title="계정 지우기">
           <Text style={styles.hint}>기록과 사진을 모두 지워요. 되돌릴 수 없어요.</Text>
           <DeleteAccountButton />
@@ -58,6 +59,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       <View style={styles.items}>{children}</View>
     </View>
+  );
+}
+
+/** 예스24와 공공데이터의 이용 조건에 따른 출처. 책과 장소 화면에는 적지 않으므로 여기서 지우면 안 된다. */
+function DataSources() {
+  return (
+    <>
+      <View style={styles.link}><ExternalLink label="책 정보 제공: 예스24" url="https://www.yes24.com" /></View>
+      <Text style={styles.hint}>책 정보 제공: 국립중앙도서관</Text>
+      <Text style={styles.hint}>장소 정보: 소상공인시장진흥공단 상가정보, 전국도서관표준데이터</Text>
+    </>
   );
 }
 

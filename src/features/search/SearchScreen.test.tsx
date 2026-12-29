@@ -29,12 +29,6 @@ test('제목으로 찾고, 고른 책을 넘긴다', async () => {
   expect(props.onSelectBook).toHaveBeenCalledWith(makeBook());
 });
 
-test('출처인 예스24와 상품 링크를 표기한다', async () => {
-  await renderSearch('밤의 서재');
-  expect(await screen.findByRole('link', { name: '책 정보 제공: 예스24' })).toBeOnTheScreen();
-  expect(screen.getByRole('link', { name: '밤의 서재, 예스24에서 보기' })).toBeOnTheScreen();
-});
-
 test('ISBN을 입력하면 검색하지 않고 바로 판본 화면으로 간다', async () => {
   await renderSearch();
   await submit('979-11-00000-01-4');

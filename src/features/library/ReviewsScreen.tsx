@@ -2,8 +2,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenTitle } from '@/components/ScreenTitle';
-import { BookSummary, ProductLink, type SummaryBook } from '@/features/search/BookSummary';
-import { SourceCredit } from '@/features/search/SourceCredit';
+import { BookSummary, type SummaryBook } from '@/features/search/BookSummary';
 import { colors } from '@/theme';
 
 import { describeEntry, describeRecord } from './describeRecord';
@@ -24,7 +23,7 @@ const toSpoken = (review: string) => (review.length > SPOKEN_LENGTH ? `${review.
 
 /** 내가 쓴 독후감을 모아 본다. */
 export function ReviewsScreen({ onOpenEntry }: { onOpenEntry: (entryId: string) => void }) {
-  const { entries, total, hasLoaded, books, sources, loadMore, hasError, isLoading, hasBookError, retry, retryBooks } = useEntryList(REVIEWED);
+  const { entries, total, hasLoaded, books, loadMore, hasError, isLoading, hasBookError, retry, retryBooks } = useEntryList(REVIEWED);
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={listStyles.screen}>
       <FlatList
@@ -47,7 +46,6 @@ export function ReviewsScreen({ onOpenEntry }: { onOpenEntry: (entryId: string) 
         ListFooterComponent={
           <View style={listStyles.section}>
             <EntryListStatus hasError={hasError} isLoading={isLoading} hasBookError={hasBookError} retry={retry} retryBooks={retryBooks} />
-            {sources.length > 0 && <SourceCredit books={sources} />}
           </View>
         }
       />
@@ -62,7 +60,6 @@ function ReviewRow({ entry, book, onPress }: { entry: LibraryEntry; book: Summar
         <BookSummary key={book.coverUrl} book={{ ...book, publisher: '', publishedOn: null, pages: null }} coverWidth={COVER_WIDTH} note={describeRecord(entry)} />
         <Text numberOfLines={PREVIEW_LINES} style={styles.review}>{entry.review}</Text>
       </Pressable>
-      <ProductLink book={book} />
     </View>
   );
 }

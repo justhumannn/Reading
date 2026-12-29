@@ -4,17 +4,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ChoiceGroup } from '@/components/ChoiceGroup';
+import { DateField } from '@/components/DateField';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { TextField } from '@/components/TextField';
 import { PlaceField } from '@/features/places/PlaceField';
 import { confirm } from '@/lib/confirm';
+import { toLocalDate } from '@/lib/date';
 import { useLeaveGuard } from '@/lib/useLeaveGuard';
 
-import type { LibraryEntry, ReadingStatus } from './entry';
+import { type LibraryEntry, type ReadingStatus, UNREAD_STATUSES } from './entry';
 import { GenreField } from './GenreField';
 import { removeEntry, updateRecord } from './libraryService';
 import { RatingInput } from './RatingInput';
-import { changePlace, changeStatus, formatDateInput, hasChanged, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft, toLocalDate } from './recordDraft';
+import { changePlace, changeStatus, hasChanged, MAX_REVIEW_LENGTH, parseDraft, type RecordDraft, toDraft } from './recordDraft';
 import { SharingField } from './SharingField';
 import { STATUS_LABELS } from './statusLabels';
 
@@ -67,7 +69,7 @@ export function RecordForm({ entry, bookPages, onDone }: Props) {
         onChange={(status: ReadingStatus) => edit(changeStatus(draft, status, toLocalDate(new Date())))}
       />
       <GenreField value={draft.genre} onChange={(genre) => edit({ genre })} />
-      {draft.status !== 'want' && <RecordFields draft={draft} isHidden={entry.isHidden} onEdit={edit} />}
+      {!UNREAD_STATUSES.includes(draft.status) && <RecordFields draft={draft} isHidden={entry.isHidden} onEdit={edit} />}
       <ErrorMessage message={(save.error ?? remove.error)?.message ?? null} />
       <Button label="저장" isBusy={save.isPending} disabled={remove.isPending} onPress={() => save.mutate(undefined, goBack)} />
       <Button variant="plain" label="서재에서 빼기" disabled={isBusy} onPress={handleRemove} />
@@ -99,14 +101,6 @@ type FieldProps = { label: string; value: string; onChange: (value: string) => v
 
 function NumberField({ label, value, onChange }: FieldProps) {
   return <View style={styles.half}><TextField label={label} value={value} onChangeText={onChange} keyboardType="number-pad" maxLength={6} /></View>;
-}
-
-function DateField({ label, value, onChange }: FieldProps) {
-  return (
-    <View style={styles.half}>
-      <TextField label={label} value={value} onChangeText={(text) => onChange(formatDateInput(text))} keyboardType="number-pad" placeholder="연-월-일" />
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({

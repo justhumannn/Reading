@@ -1,7 +1,8 @@
 import type { Place } from '@/features/places/place';
+import { isRealDate } from '@/lib/date';
 import type { BookClass } from '@/theme';
 
-import type { LibraryEntry, ReadingStatus } from './entry';
+import { type LibraryEntry, type ReadingStatus, UNREAD_STATUSES } from './entry';
 
 /** 입력칸에 적힌 그대로의 값. */
 export type RecordDraft = {
@@ -61,16 +62,6 @@ export function hasChanged(saved: RecordDraft, edits: Partial<RecordDraft>): boo
   return (Object.keys(fields) as (keyof typeof fields)[]).some((field) => fields[field] !== saved[field]);
 }
 
-export function toLocalDate(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-export function formatDateInput(input: string): string {
-  const digits = input.replace(/\D/g, '').slice(0, 8);
-  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join('-');
-}
-
 export function changeStatus(draft: RecordDraft, status: ReadingStatus, today: string): RecordDraft {
   if (status === 'reading') return { ...draft, status, startedOn: draft.startedOn || today };
   if (status === 'finished') return { ...draft, status, finishedOn: draft.finishedOn || today };
@@ -90,11 +81,6 @@ function parsePages(value: string, name: string, min: number): number | null {
   return pages;
 }
 
-export function isRealDate(value: string): boolean {
-  const date = new Date(`${value}T00:00:00Z`);
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
-
 function parseDate(value: string, name: string, today: string): string | null {
   if (value === '') return null;
   if (!isRealDate(value)) throw new DraftError(`${name}을 ${DATE_FORMAT_HINT}`);
@@ -108,7 +94,7 @@ function parseDate(value: string, name: string, today: string): string | null {
  */
 function toChanges(draft: RecordDraft, today: string, isSharingEdited: boolean): RecordChanges {
   const { status, genre } = draft;
-  if (status === 'want') return { status, genre };
+  if (UNREAD_STATUSES.includes(status)) return { status, genre };
 
   const totalPages = parsePages(draft.totalPages, '전체 쪽수', 1);
   const currentPage = parsePages(draft.currentPage, '읽은 쪽수', 0) ?? 0;

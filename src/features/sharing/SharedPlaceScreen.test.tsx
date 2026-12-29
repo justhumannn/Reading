@@ -37,13 +37,11 @@ beforeEach(() => {
   jest.mocked(confirm).mockResolvedValue(true);
 });
 
-test('장소와 그곳에 놓인 책을 출처와 함께 보여준다', async () => {
+test('장소와 그곳에 놓인 책을 보여준다', async () => {
   await renderPlace();
   expect(await screen.findByText('밤의 서재')).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: '모의커피 한바다점' })).toBeOnTheScreen();
   expect(screen.getByText('책 2권, 카페, 모의특별시 모의로 1')).toBeOnTheScreen();
-  expect(screen.getByText('책 정보 제공: 예스24')).toBeOnTheScreen();
-  expect(screen.getByText(/상가정보/)).toBeOnTheScreen();
 });
 
 test('직접 등록한 책은 찍은 표지로 보여주고, 내 책은 신고하지 않는다', async () => {

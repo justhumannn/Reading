@@ -1,6 +1,6 @@
 import { makePlace } from '@/features/places/testPlaces';
 
-import { changePlace, changeStatus, formatDateInput, hasChanged, parseDraft, toDraft, toLocalDate } from './recordDraft';
+import { changePlace, changeStatus, hasChanged, parseDraft, toDraft } from './recordDraft';
 import { makeEntry } from './testEntries';
 
 const TODAY = '2026-12-28';
@@ -38,8 +38,8 @@ test('언제 읽었는지 몰라도 완독으로 저장할 수 있다', () => {
   expect(parseDraft(draft({ status: 'finished', startedOn: '', finishedOn: '' }), TODAY, true)).toMatchObject({ ok: true, changes: { started_on: null, finished_on: null, place_id: null, shared_place_id: null } });
 });
 
-test('읽고 싶은 책은 상태와 갈래만 바꿔, 전에 쓴 기록을 지우지 않는다', () => {
-  expect(parseDraft(draft({ status: 'want', genre: '문학', currentPage: '잘못' }), TODAY, true)).toEqual({ ok: true, changes: { status: 'want', genre: '문학' } });
+test.each(['want', 'owned'] as const)('아직 읽지 않은 책(%s)은 상태와 갈래만 바꿔, 전에 쓴 기록을 지우지 않는다', (status) => {
+  expect(parseDraft(draft({ status, genre: '문학', currentPage: '잘못' }), TODAY, true)).toEqual({ ok: true, changes: { status, genre: '문학' } });
 });
 
 test.each([
@@ -54,16 +54,6 @@ test.each([
 ])('잘못 적은 값 %#은 이유를 알려준다', (overrides, message) => {
   const result = parseDraft(draft(overrides), TODAY, true);
   expect(result).toEqual({ ok: false, message: expect.stringMatching(message) });
-});
-
-test('숫자만 적어도 날짜 모양으로 맞춘다', () => {
-  expect(formatDateInput('20261228')).toBe('2026-12-28');
-  expect(formatDateInput('202612')).toBe('2026-12');
-  expect(formatDateInput('2026-12-281')).toBe('2026-12-28');
-});
-
-test('오늘 날짜는 기기의 시간대를 따른다', () => {
-  expect(toLocalDate(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
 });
 
 test('읽은 장소를 저장하고, 지우면 비운다', () => {

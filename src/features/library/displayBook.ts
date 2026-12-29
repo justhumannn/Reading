@@ -26,6 +26,5 @@ export function toDisplayBook({ edition }: ShelfBook, book: Book | null | undefi
     publishedOn: isCustom ? null : book?.publishedOn ?? null,
     pages: book?.pages ?? null,
     coverUrl: photoUrl ?? (isCustom ? null : book?.coverUrl ?? null),
-    productUrl: book?.productUrl ?? null,
   };
 }

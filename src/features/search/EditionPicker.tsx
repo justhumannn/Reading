@@ -8,10 +8,9 @@ import { colors, fonts, radius } from '@/theme';
 
 import { AddFooter } from './AddFooter';
 import { addCustomEditionToLibrary, addToLibrary, type EditionTarget } from './bookService';
-import { BookSummary, describeBook, ProductLink } from './BookSummary';
+import { BookSummary, describeBook } from './BookSummary';
 import { type Book, type BookList, MAX_QUERY_LENGTH } from './contract';
 import { IncompleteNotice } from './IncompleteNotice';
-import { SourceCredit } from './SourceCredit';
 import { useAddToLibrary } from './useAddToLibrary';
 
 const COVER_WIDTH = 112;
@@ -54,12 +53,9 @@ export function EditionPicker({ list: { items: books, isComplete }, target, onRe
         {!isComplete && <IncompleteNotice onRetry={onRetry} />}
         <View accessibilityRole="radiogroup" accessibilityLabel="판본" style={styles.editions}>
           {books.map((book) => (
-            <View key={bookKey(book)}>
-              <EditionOption label={describeBook(book)} isSelected={bookKey(book) === selectedKey} onPress={() => setTappedKey(bookKey(book))}>
-                <BookSummary book={book} coverWidth={COVER_WIDTH} />
-              </EditionOption>
-              <ProductLink book={book} />
-            </View>
+            <EditionOption key={bookKey(book)} label={describeBook(book)} isSelected={bookKey(book) === selectedKey} onPress={() => setTappedKey(bookKey(book))}>
+              <BookSummary book={book} coverWidth={COVER_WIDTH} />
+            </EditionOption>
           ))}
           {isbn13 && (
             <EditionOption label={CUSTOM_LABEL} isSelected={isCustom} onPress={() => setTappedKey(CUSTOM)}>
@@ -70,7 +66,6 @@ export function EditionPicker({ list: { items: books, isComplete }, target, onRe
           {isCustom && <TextField label="판본 이름" value={customLabel} onChangeText={setCustomLabel} maxLength={100} placeholder="예: 교보문고 리커버" />}
         </View>
         <Button variant="plain" label="같은 제목으로 더 찾기" disabled={isAdding} onPress={() => onSearchTitle(toSearchTitle(books[0]?.title ?? ''))} />
-        <SourceCredit books={books} />
       </ScrollView>
       <AddFooter status={status} onChangeStatus={setStatus} error={error} disabled={!isCustom && !selectedBook} isAdding={isAdding} onAdd={handleAdd} />
     </>

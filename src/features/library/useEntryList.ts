@@ -5,7 +5,7 @@ import { fetchEntries } from './libraryService';
 import type { PhotoKind } from './photoService';
 import { useLibraryBooks } from './useLibraryBooks';
 
-/** 조건에 맞는 내 책과 그 책 정보. 홈, 서재, 기록이 함께 쓴다. books, details, photoUrls는 entries와 같은 순서다. */
+/** 조건에 맞는 내 책과 그 책 정보. 홈, 서재, 기록이 함께 쓴다. books, isBookLoading, details, photoUrls는 entries와 같은 순서다. */
 export function useEntryList(query: LibraryQuery, photoKind: PhotoKind = 'cover') {
   const list = useInfiniteQuery({
     queryKey: ['library', 'entries', query],

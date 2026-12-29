@@ -3,6 +3,7 @@ import { makeEntry } from './testEntries';
 
 test.each([
   [{ status: 'want' as const }, '읽고 싶음'],
+  [{ status: 'owned' as const }, '보유 중'],
   [{}, '읽는 중, 120/320쪽'],
   [{ totalPages: null }, '읽는 중, 120쪽'],
   [{ totalPages: null, currentPage: 0 }, '읽는 중'],

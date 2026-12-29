@@ -8,7 +8,6 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { LocateButton } from '@/features/places/LocateButton';
 import { MapNotice } from '@/features/places/PinMap';
-import { PLACE_CREDIT } from '@/features/places/place';
 import { placeStyles } from '@/features/places/placeStyles';
 import { useCurrentCoords } from '@/features/places/useCurrentCoords';
 import { colors } from '@/theme';
@@ -71,7 +70,6 @@ export function PlacesMapScreen({ onOpenPlace }: { onOpenPlace: (placeId: string
               )}
               <BlockedSharers />
               <Text style={placeStyles.hint}>지도에서 보는 곳은 카카오에 전해져요.</Text>
-              <Text style={placeStyles.credit}>{PLACE_CREDIT}</Text>
             </View>
           }
         />

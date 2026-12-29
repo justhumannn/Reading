@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { BookSummary, ProductLink, type SummaryBook } from '@/features/search/BookSummary';
+import { BookSummary, type SummaryBook } from '@/features/search/BookSummary';
 
 import { describeEntry, describeRecord } from './describeRecord';
 import type { LibraryEntry } from './entry';
@@ -18,7 +18,6 @@ export function EntryRow({ entry, book, onPress }: { entry: LibraryEntry; book: 
       >
         <BookSummary key={book.coverUrl} book={{ ...book, publishedOn: null, pages: null }} coverWidth={COVER_WIDTH} note={describeRecord(entry)} />
       </Pressable>
-      <ProductLink book={book} />
     </View>
   );
 }

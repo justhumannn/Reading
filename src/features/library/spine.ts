@@ -3,7 +3,7 @@ import type { BookClass } from '@/theme';
 
 import type { LibraryEntry } from './entry';
 
-/** 책 탑에 눕혀 놓을 책 한 권. */
+/** 책 탑에 눕히거나 책장에 세울 책 한 권. */
 export type Spine = {
   bookClass: BookClass | null;
   lengthMm: number;
@@ -46,20 +46,24 @@ function toFraction(id: string): number {
   return (hash * 37 % 101) / 100;
 }
 
+/** 불러온 사진을 책등으로 쓸 수 있는지 본다. isUpright면 세워 찍은 사진이라, 책을 눕힐 때 함께 눕혀야 한다. */
+export function readSpineImage({ isOwnPhoto }: Pick<Spine, 'isOwnPhoto'>, image: Size | null) {
+  const isUpright = image !== null && image.height >= image.width;
+  const ratio = image && Math.min(image.width, image.height) / Math.max(image.width, image.height);
+  return { isUpright, ratio, hasImage: ratio !== null && (isOwnPhoto || (isUpright && ratio <= MAX_STORE_SPINE_RATIO)) };
+}
+
 /** 실제 책의 길이와 두께 비율대로 크기를 정한다. image는 불러온 사진의 크기다. */
 export function layOutSpine({ lengthMm, thicknessMm, isOwnPhoto }: Spine, id: string, screenWidth: number, image: Size | null) {
   const width = Math.min(screenWidth, screenWidth * lengthMm / FULL_WIDTH_MM);
-  const isUpright = image !== null && image.height >= image.width;
-  const ratio = image && Math.min(image.width, image.height) / Math.max(image.width, image.height);
-  const hasImage = ratio !== null && (isOwnPhoto || (isUpright && ratio <= MAX_STORE_SPINE_RATIO));
+  const { isUpright, ratio, hasImage } = readSpineImage({ isOwnPhoto }, image);
   const margin = (screenWidth - width) / 2;
   const shift = (toFraction(id) * 2 - 1) * Math.min(MAX_SHIFT, margin);
-  const thickness = hasImage ? width * ratio : screenWidth * thicknessMm / FULL_WIDTH_MM;
+  const thickness = hasImage && ratio !== null ? width * ratio : screenWidth * thicknessMm / FULL_WIDTH_MM;
   return {
     width,
     height: Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, thickness)),
     left: margin + shift,
-    /** 세워 찍은 사진은 눕혀야 한다. */
     isUpright,
     hasImage,
   };

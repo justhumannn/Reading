@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
 
 import type { BookInfo } from './bookInfo';
-import { ENTRY_COLUMNS, entryRowSchema, type LibraryEntry, type ReadingStatus } from './entry';
+import { ENTRY_COLUMNS, entryRowSchema, type LibraryEntry, type ReadingStatus, UNREAD_STATUSES } from './entry';
 import type { LibraryQuery } from './libraryFilter';
 import { type PhotoKind, removePhotos } from './photoService';
 import type { RecordChanges } from './recordDraft';
@@ -25,25 +25,28 @@ async function countEntries(status: ReadingStatus): Promise<number> {
 }
 
 export async function fetchStatusCounts(): Promise<Record<ReadingStatus, number>> {
-  const [finished, reading, want] = await Promise.all([countEntries('finished'), countEntries('reading'), countEntries('want')]);
-  return { finished, reading, want };
+  const [finished, reading, owned, want] = await Promise.all([countEntries('finished'), countEntries('reading'), countEntries('owned'), countEntries('want')]);
+  return { finished, reading, owned, want };
 }
 
 export type EntryPage = { entries: LibraryEntry[]; hasMore: boolean; total: number };
 
-/** 다 읽은 책은 나중에 읽은 순서로, 그 밖에는 최근에 고친 순서로 가져온다. */
-export async function fetchEntries(page: number, { status, genre, from, to, hasReview }: LibraryQuery): Promise<EntryPage> {
+/** 다 읽은 책은 나중에 읽은 순서로, 그 밖에는 최근에 고친 순서로 가져온다. isOldestFirst면 거꾸로다. */
+export async function fetchEntries(page: number, { status, genre, from, to, hasReview, isOldestFirst }: LibraryQuery): Promise<EntryPage> {
   const start = page * PAGE_SIZE;
+  const ascending = isOldestFirst === true;
+  // 책장은 기록을 고쳐도 책이 자리를 옮기지 않게, 아직 읽지 않은 책도 담은 날로 꽂는다.
+  const isByShelvedOn = status === 'finished' || ascending;
   let query = supabase.from('library_entries').select(ENTRY_COLUMNS, { count: 'exact' });
   if (status) query = query.eq('status', status);
   if (genre) query = genre === 'none' ? query.is('genre', null) : query.eq('genre', genre);
   if (from) query = query.gte('finished_on', from);
   if (to) query = query.lte('finished_on', to);
-  // 읽고 싶은 책으로 되돌리면 독후감은 남지만 기록 화면에서 보이지 않으므로, 여기서도 뺀다.
-  if (hasReview) query = query.not('review', 'is', null).neq('status', 'want');
+  // 아직 읽지 않은 책으로 되돌리면 독후감은 남지만 기록 화면에서 보이지 않으므로, 여기서도 뺀다.
+  if (hasReview) query = query.not('review', 'is', null).not('status', 'in', `(${UNREAD_STATUSES.join(',')})`);
   const { data, count, error } = await query
-    .order(status === 'finished' ? 'shelved_on' : 'updated_at', { ascending: false })
-    .order('created_at', { ascending: false }).order('id').range(start, start + PAGE_SIZE - 1);
+    .order(isByShelvedOn ? 'shelved_on' : 'updated_at', { ascending })
+    .order('created_at', { ascending }).order('id').range(start, start + PAGE_SIZE - 1);
   if (error) throw error;
   const entries = z.array(entryRowSchema).parse(data);
   return { entries, hasMore: entries.length === PAGE_SIZE, total: count ?? entries.length };

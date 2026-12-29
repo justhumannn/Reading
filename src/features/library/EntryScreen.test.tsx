@@ -198,15 +198,19 @@ test('읽은 장소를 골라 저장한다', async () => {
   await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ place_id: 'place-1' })));
 });
 
-test('적어 둔 장소를 지울 수 있고, 읽고 싶은 책에는 장소를 묻지 않는다', async () => {
+test('적어 둔 장소를 지울 수 있고, 아직 읽지 않은 책에는 장소를 묻지 않는다', async () => {
   await renderEntry(makeEntry({ place: makePlace() }));
   expect(await screen.findByText('모의커피 한바다점')).toBeOnTheScreen();
   await press('장소 지우기');
   expect(screen.queryByText('모의커피 한바다점')).toBeNull();
   await press('저장');
   await waitFor(() => expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ place_id: null })));
-  await userEvent.press(screen.getByRole('radio', { name: '읽고 싶음' }));
-  expect(screen.queryByText('읽은 장소')).toBeNull();
+  for (const name of ['읽고 싶음', '보유 중']) {
+    await userEvent.press(screen.getByRole('radio', { name: '완독' }));
+    expect(screen.getByText('읽은 장소')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('radio', { name }));
+    expect(screen.queryByText('읽은 장소')).toBeNull();
+  }
 });
 
 test('장소를 적은 책만 공개할 수 있고, 처음에는 나만 본다', async () => {

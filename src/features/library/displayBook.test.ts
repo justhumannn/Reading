@@ -10,7 +10,7 @@ test('서점 판본은 상품 번호로, 이름만 붙인 판본은 ISBN으로 �
 });
 
 test('서점 판본은 서점 정보를 그대로 보여준다', () => {
-  expect(toDisplayBook(makeEntry(), makeBook(), false, undefined)).toMatchObject({ title: '밤의 서재', coverUrl: makeBook().coverUrl, productUrl: makeBook().productUrl });
+  expect(toDisplayBook(makeEntry(), makeBook(), false, undefined)).toMatchObject({ title: '밤의 서재', coverUrl: makeBook().coverUrl });
 });
 
 test('내가 찍은 표지가 서점 표지보다 먼저다', () => {
@@ -25,7 +25,7 @@ test('다른 리커버에는 서점 표지를 보여주지 않는다', () => {
 test('정보를 못 찾으면 가진 것으로 알아볼 수 있게 한다', () => {
   expect(toDisplayBook(makeEntry(), null, false, undefined).title).toBe('ISBN 9791100000014');
   expect(toDisplayBook(makeEntry({ edition: { ...makeEntry().edition, isbn13: null } }), null, false, undefined).title).toBe('책 정보를 불러오지 못했어요');
-  expect(toDisplayBook(makeEntry({ edition: customEdition() }), null, false, undefined)).toMatchObject({ title: '독립출판 책', author: '모의 저자', productUrl: null });
+  expect(toDisplayBook(makeEntry({ edition: customEdition() }), null, false, undefined)).toMatchObject({ title: '독립출판 책', author: '모의 저자' });
 });
 
 test('아직 불러오는 중이면 못 찾은 것처럼 보이지 않게 한다', () => {

@@ -1,7 +1,9 @@
+import { isRealDate } from '@/lib/date';
 import { type BookClass, bookClasses } from '@/theme';
 
 import type { ReadingStatus } from './entry';
-import { DATE_FORMAT_HINT, isRealDate } from './recordDraft';
+import { DATE_FORMAT_HINT } from './recordDraft';
+import { STATUS_LABELS } from './statusLabels';
 
 export type GenreFilter = BookClass | 'none';
 export type Period = 'all' | 'month' | 'year' | 'lastYear' | 'custom';
@@ -9,8 +11,8 @@ export type Period = 'all' | 'month' | 'year' | 'lastYear' | 'custom';
 /** 화면에서 고른 그대로의 값. from과 to는 직접 정한 기간의 입력칸이다. */
 export type LibraryFilter = { status: ReadingStatus | 'all'; genre: GenreFilter | 'all'; period: Period; from: string; to: string };
 
-/** 서버에 묻는 조건. null이면 따지지 않는다. hasReview는 독후감을 쓴 책만 찾는다. */
-export type LibraryQuery = { status: ReadingStatus | null; genre: GenreFilter | null; from: string | null; to: string | null; hasReview?: true };
+/** 서버에 묻는 조건. null이면 따지지 않는다. hasReview는 독후감을 쓴 책만 찾고, isOldestFirst는 순서를 뒤집어 오래된 책부터 가져온다. */
+export type LibraryQuery = { status: ReadingStatus | null; genre: GenreFilter | null; from: string | null; to: string | null; hasReview?: true; isOldestFirst?: true };
 
 export const NO_FILTER: LibraryFilter = { status: 'all', genre: 'all', period: 'all', from: '', to: '' };
 
@@ -58,6 +60,12 @@ export function describePeriod({ from, to }: LibraryQuery, period: Period): stri
   if (!from && !to) return null;
   if (period !== 'custom') return PERIOD_LABELS.find(([value]) => value === period)?.[1] ?? null;
   return [from && `${from}부터`, to && `${to}까지`].filter(Boolean).join(' ');
+}
+
+/** 홈 위에 적는, 지금 보고 있는 책의 읽기 상태와 기간. */
+export function describeShown(query: LibraryQuery, period: Period): string {
+  const status = STATUS_LABELS.find(([value]) => value === query.status)?.[1] ?? '전체 보기';
+  return [status, describePeriod(query, period)].filter(Boolean).join(', ');
 }
 
 /** 걸어 둔 갈래와 기간. 아무것도 걸지 않았으면 null이다. 읽기 상태는 화면 위에 보이므로, 기간 때문에 완독만 남았을 때만 적는다. */

@@ -10,6 +10,14 @@ export const colors = {
   error: '#B3261E',
 } as const;
 
+/** 책장 보기의 흰 책장. 뒤판을 앞면보다 어둡게 해 흰 판이 도드라진다. 책장 밖에는 쓰지 않는다. */
+export const bookcase = {
+  light: '#FFFFFF',
+  front: '#F6F7F6',
+  edge: '#B9C0BF',
+  back: '#D9DEDD',
+} as const;
+
 /** 한국십진분류(KDC)의 열 갈래. 책등 색은 장식이 아니라 갈래를 뜻한다. label은 분류 이름만으로 떠올리기 어려운 책을 덧붙인 말이다. */
 export const bookClasses = {
   총류: { code: '000', label: '총류·컴퓨터', color: '#5F6B73' },

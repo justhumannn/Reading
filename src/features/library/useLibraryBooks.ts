@@ -39,8 +39,6 @@ type BookDetails = {
   /** details와 isLoading은 entries와 같은 순서다. */
   details: (Book | null | undefined)[];
   isLoading: boolean[];
-  /** 출처를 적을 때 쓰는, 서점과 도서관에서 받은 정보. */
-  sources: Book[];
   hasError: boolean;
   retry: () => void;
 };
@@ -62,21 +60,21 @@ export function useBookDetails(entries: ShelfBook[]): BookDetails {
   return {
     details: details.map(({ data }) => data),
     isLoading: details.map((detail) => detail.isLoading),
-    sources: details.flatMap(({ data }) => (data ? [data] : [])),
     hasError: details.some(({ isError }) => isError),
     retry: () => details.filter(({ isError }) => isError).forEach(({ refetch }) => refetch()),
   };
 }
 
-/** books와 photoUrls도 entries와 같은 순서다. */
-type LibraryBooks = Omit<BookDetails, 'isLoading'> & { books: SummaryBook[]; photoUrls: (string | undefined)[] };
+/** books, isBookLoading, photoUrls도 entries와 같은 순서다. */
+type LibraryBooks = Omit<BookDetails, 'isLoading'> & { books: SummaryBook[]; isBookLoading: boolean[]; photoUrls: (string | undefined)[] };
 
 export function useLibraryBooks(entries: LibraryEntry[], photoKind: PhotoKind = 'cover'): LibraryBooks {
   const photoUrls = usePhotoUrls(entries, photoKind).map(({ data }) => data);
-  const { isLoading, ...info } = useBookDetails(entries);
+  const { isLoading: isBookLoading, ...info } = useBookDetails(entries);
   return {
     ...info,
+    isBookLoading,
     photoUrls,
-    books: entries.map((entry, index) => toDisplayBook(entry, info.details[index], isLoading[index] ?? false, photoKind === 'cover' ? photoUrls[index] : undefined)),
+    books: entries.map((entry, index) => toDisplayBook(entry, info.details[index], isBookLoading[index] ?? false, photoKind === 'cover' ? photoUrls[index] : undefined)),
   };
 }

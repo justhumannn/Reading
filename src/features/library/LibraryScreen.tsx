@@ -3,24 +3,16 @@ import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SourceCredit } from '@/features/search/SourceCredit';
+import { toLocalDate } from '@/lib/date';
 
-import { EmptyMessage, NoMatch } from './EmptyLibrary';
+import { EMPTY_TITLES, EmptyMessage, NoMatch } from './EmptyLibrary';
 import { EntryListStatus } from './EntryListStatus';
 import { EntryRow } from './EntryRow';
 import { describeFilter, type LibraryFilter, NO_FILTER, resolveFilter } from './libraryFilter';
 import { LibraryHeader } from './LibraryHeader';
 import { fetchStatusCounts } from './libraryService';
 import { listStyles } from './listStyles';
-import { toLocalDate } from './recordDraft';
 import { useEntryList } from './useEntryList';
-
-const EMPTY_TITLES: Record<LibraryFilter['status'], string> = {
-  all: '아직 담은 책이 없어요',
-  finished: '아직 다 읽은 책이 없어요',
-  reading: '지금 읽는 책이 없어요',
-  want: '읽고 싶은 책이 없어요',
-};
 
 /** 담은 책을 읽기 상태로 나누어 본다. */
 export function LibraryScreen({ onOpenEntry }: { onOpenEntry: (entryId: string) => void }) {
@@ -28,7 +20,7 @@ export function LibraryScreen({ onOpenEntry }: { onOpenEntry: (entryId: string) 
   const { query, error: filterError } = resolveFilter(filter, toLocalDate(new Date()));
   const filterText = describeFilter(query, filter);
   const counts = useQuery({ queryKey: ['library', 'counts'], queryFn: fetchStatusCounts });
-  const { entries, total, hasLoaded, books, sources, loadMore, hasError, isLoading, hasBookError, retry, retryBooks } = useEntryList(query);
+  const { entries, total, hasLoaded, books, loadMore, hasError, isLoading, hasBookError, retry, retryBooks } = useEntryList(query);
   const retryAll = () => {
     if (counts.isError) counts.refetch();
     retry();
@@ -62,7 +54,6 @@ export function LibraryScreen({ onOpenEntry }: { onOpenEntry: (entryId: string) 
         ListFooterComponent={
           <View style={listStyles.section}>
             <EntryListStatus hasError={hasError || counts.isError} isLoading={isLoading} hasBookError={hasBookError} retry={retryAll} retryBooks={retryBooks} />
-            {sources.length > 0 && <SourceCredit books={sources} />}
           </View>
         }
       />

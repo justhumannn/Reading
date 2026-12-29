@@ -18,7 +18,7 @@ jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), fe
 const fetchCounts = jest.mocked(fetchStatusCounts);
 
 const entries = jest.mocked(fetchEntries);
-const counts = (finished = 0, reading = 0) => ({ finished, reading, want: 0 });
+const counts = (finished = 0, reading = 0) => ({ finished, reading, owned: 0, want: 0 });
 const toPage = (items: LibraryEntry[], hasMore = false, total = items.length) => ({ entries: items, hasMore, total });
 const EVERYTHING = { status: null, genre: null, from: null, to: null };
 const props = { onOpenEntry: jest.fn() };
@@ -72,8 +72,6 @@ describe('책 목록', () => {
     expect(await screen.findByRole('button', { name: /^독립출판 책.*완독, 별점 4.5/ })).toBeOnTheScreen();
     await userEvent.press(await screen.findByRole('button', { name: /^밤의 서재.*읽는 중, 120\/320쪽/ }));
     expect(props.onOpenEntry).toHaveBeenCalledWith('entry-1');
-    expect(screen.getByRole('link', { name: '책 정보 제공: 예스24' })).toBeOnTheScreen();
-    expect(screen.getByRole('link', { name: '밤의 서재, 예스24에서 보기' })).toBeOnTheScreen();
   });
 
   test('서점에 연결하지 못해도 기록은 보이고, 책 정보만 다시 불러올 수 있다', async () => {

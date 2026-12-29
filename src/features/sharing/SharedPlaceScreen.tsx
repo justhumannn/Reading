@@ -7,10 +7,8 @@ import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { toDisplayBook } from '@/features/library/displayBook';
 import { useBookDetails } from '@/features/library/useLibraryBooks';
-import { PLACE_CREDIT } from '@/features/places/place';
 import { placeStyles } from '@/features/places/placeStyles';
-import { BookSummary, ProductLink, type SummaryBook } from '@/features/search/BookSummary';
-import { SourceCredit } from '@/features/search/SourceCredit';
+import { BookSummary, type SummaryBook } from '@/features/search/BookSummary';
 import { colors } from '@/theme';
 
 import { ReportScreen } from './ReportScreen';
@@ -38,10 +36,9 @@ function useSharedBooks(shared: SharedBook[]) {
       queryKey: ['shared-cover', id], queryFn: () => fetchSharedCover(id), enabled: hasCover, staleTime: COVER_STALE_MS, retry: 1,
     })),
   });
-  const { details, isLoading, sources, hasError, retry } = useBookDetails(shared);
+  const { details, isLoading, hasError, retry } = useBookDetails(shared);
   return {
     books: shared.map((entry, index) => toDisplayBook(entry, details[index], isLoading[index] ?? false, covers[index]?.data)),
-    sources,
     hasError: hasError || covers.some(({ isError }) => isError),
     retry: () => {
       retry();
@@ -54,7 +51,7 @@ function useSharedBooks(shared: SharedBook[]) {
 export function SharedPlaceScreen({ placeId, onBrowse }: { placeId: string; onBrowse: () => void }) {
   const place = useQuery({ queryKey: ['sharing', 'place', placeId], queryFn: () => fetchSharedPlace(placeId) });
   const { list, shared } = usePlaceBooks(placeId);
-  const { books, sources, hasError: hasBookError, retry: retryBooks } = useSharedBooks(shared);
+  const { books, hasError: hasBookError, retry: retryBooks } = useSharedBooks(shared);
   const [reporting, setReporting] = useState<{ id: string; title: string } | null>(null);
   const hasError = place.isError || list.isError;
   const isLoading = place.isPending || list.isPending;
@@ -101,8 +98,6 @@ export function SharedPlaceScreen({ placeId, onBrowse }: { placeId: string; onBr
               </>
             ) : (isLoading || list.isFetchingNextPage) && <ActivityIndicator accessibilityLabel="책을 불러오는 중" color={colors.ink} />}
             {hasBookError && <Button variant="plain" label="책 정보 다시 불러오기" onPress={retryBooks} />}
-            <SourceCredit books={sources} />
-            {place.data && place.data.source !== 'user' && <Text style={placeStyles.credit}>{PLACE_CREDIT}</Text>}
           </View>
         }
       />
@@ -115,10 +110,7 @@ function SharedBookRow({ shared, book, onReport }: { shared: SharedBook; book: S
   return (
     <View style={styles.row}>
       <BookSummary key={book.coverUrl} book={{ ...book, publishedOn: null, pages: null }} coverWidth={COVER_WIDTH} note={shared.isMine ? '내가 놓은 책' : undefined} />
-      <View style={styles.actions}>
-        <ProductLink book={book} />
-        {!shared.isMine && <View style={styles.report}><Button variant="plain" label="신고하거나 차단하기" accessibilityLabel={`${book.title}, 신고하거나 차단하기`} onPress={onReport} /></View>}
-      </View>
+      {!shared.isMine && <View style={styles.report}><Button variant="plain" label="신고하거나 차단하기" accessibilityLabel={`${book.title}, 신고하거나 차단하기`} onPress={onReport} /></View>}
     </View>
   );
 }
@@ -128,8 +120,7 @@ const styles = StyleSheet.create({
   // 이용자가 지은 이름일 수 있으므로 시스템 글꼴로 보여준다.
   name: { color: colors.ink, fontSize: 24, fontWeight: '700', lineHeight: 34 },
   row: { paddingVertical: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24 },
   // 버튼의 안쪽 여백만큼 당겨 글자를 왼쪽에 맞춘다.
-  report: { marginLeft: -12 },
+  report: { alignSelf: 'flex-start', marginLeft: -12 },
   footer: { gap: 8, paddingTop: 12 },
 });

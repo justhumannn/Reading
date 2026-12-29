@@ -49,18 +49,31 @@ test('고른 갈래와 기간의 다 읽은 책을 나중에 읽은 순서로 �
   expect(query.is).toHaveBeenCalledWith('genre', null);
 });
 
+test('책장에는 먼저 읽은 책부터 가져온다', async () => {
+  const query = mockQuery({ data: [], count: 0, error: null });
+  await fetchEntries(0, { ...EVERYTHING, status: 'finished', isOldestFirst: true });
+  expect(query.order!.mock.calls).toEqual([['shelved_on', { ascending: true }], ['created_at', { ascending: true }], ['id']]);
+});
+
+test('책장에는 아직 읽지 않은 책도 담은 순서대로 꽂는다', async () => {
+  const query = mockQuery({ data: [], count: 0, error: null });
+  await fetchEntries(0, { ...EVERYTHING, status: 'owned', isOldestFirst: true });
+  expect(query.eq).toHaveBeenCalledWith('status', 'owned');
+  expect(query.order!.mock.calls[0]).toEqual(['shelved_on', { ascending: true }]);
+});
+
 test('독후감을 쓴 책만 가져온다', async () => {
   const query = mockQuery({ data: [], count: 0, error: null });
   await fetchEntries(0, EVERYTHING);
   expect(query.not).not.toHaveBeenCalled();
   await fetchEntries(0, { ...EVERYTHING, hasReview: true });
   expect(query.not).toHaveBeenCalledWith('review', 'is', null);
-  expect(query.neq).toHaveBeenCalledWith('status', 'want');
+  expect(query.not).toHaveBeenCalledWith('status', 'in', '(want,owned)');
 });
 
 test('책이 아무리 많아도 상태별 권수를 정확히 센다', async () => {
   const query = mockQuery({ count: 1234, error: null });
-  expect(await fetchStatusCounts()).toEqual({ finished: 1234, reading: 1234, want: 1234 });
+  expect(await fetchStatusCounts()).toEqual({ finished: 1234, reading: 1234, owned: 1234, want: 1234 });
   expect(query.select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
   expect(query.eq).toHaveBeenCalledWith('status', 'want');
   mockQuery({ count: null, error: new Error('offline') });

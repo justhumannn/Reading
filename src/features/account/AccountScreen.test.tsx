@@ -30,6 +30,14 @@ test('가입한 이메일을 보여주고 문서를 연다', async () => {
   expect(onOpenDocument).toHaveBeenCalledWith('privacy');
 });
 
+test('책과 장소 정보의 출처를 한곳에 적는다', async () => {
+  await open();
+  expect(screen.getByRole('header', { name: '정보 출처' })).toBeOnTheScreen();
+  expect(screen.getByRole('link', { name: '책 정보 제공: 예스24' })).toBeOnTheScreen();
+  expect(screen.getByText('책 정보 제공: 국립중앙도서관')).toBeOnTheScreen();
+  expect(screen.getByText('장소 정보: 소상공인시장진흥공단 상가정보, 전국도서관표준데이터')).toBeOnTheScreen();
+});
+
 test('로그아웃이 실패하면 알려준다', async () => {
   jest.mocked(signOut).mockResolvedValue({ ok: false, message: '인터넷 연결을 확인해 주세요.' });
   await open();

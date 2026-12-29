@@ -10,9 +10,8 @@ import { TextField } from '@/components/TextField';
 import { colors } from '@/theme';
 
 import { searchBooks } from './bookService';
-import { BookSummary, describeBook, ProductLink } from './BookSummary';
+import { BookSummary, describeBook } from './BookSummary';
 import { type Book, type BookCategory, MAX_QUERY_LENGTH, toIsbn13 } from './contract';
-import { SourceCredit } from './SourceCredit';
 
 const COVER_WIDTH = 64;
 const STALE_MS = 5 * 60 * 1000;
@@ -92,7 +91,6 @@ export function SearchScreen({ initialQuery = '', onSelectBook, onSelectIsbn, on
             >
               <BookSummary book={item} coverWidth={COVER_WIDTH} />
             </Pressable>
-            <ProductLink book={item} />
           </View>
         )}
         ListFooterComponent={
@@ -114,7 +112,6 @@ export function SearchScreen({ initialQuery = '', onSelectBook, onSelectIsbn, on
               <Text style={styles.hint}>{`‘${query}’에 맞는 책이 없어요.\n띄어쓰기를 바꾸거나 책 뒤표지의 ISBN으로 찾아보세요.`}</Text>
             )}
             {query !== '' && !isFetching && <Button variant="plain" label="찾는 책이 없으면 직접 등록하기" onPress={() => onRegister(query)} />}
-            <SourceCredit books={books} />
           </View>
         }
       />

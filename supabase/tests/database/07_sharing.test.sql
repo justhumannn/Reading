@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(52);
 
 insert into auth.users (id, email)
   select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'user' || n || '@example.com' from generate_series(1, 5) n;
@@ -69,6 +69,8 @@ select ok(shared_place_id is null and shared_at is null, '장소를 지우면 �
 update public.library_entries set place_id = 'cccccccc-0000-0000-0000-000000000002', shared_place_id = 'cccccccc-0000-0000-0000-000000000002' where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 update public.library_entries set status = 'want' where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 select ok(shared_place_id is null, '읽고 싶은 책으로 바꾸면 공개도 풀린다') from public.library_entries where id = 'bbbbbbbb-0000-0000-0000-000000000002';
+update public.library_entries set status = 'owned', shared_place_id = place_id where id = 'bbbbbbbb-0000-0000-0000-000000000002';
+select ok(shared_place_id is null, '갖고만 있는 책은 공개할 수 없다') from public.library_entries where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 update public.library_entries set status = 'finished', shared_place_id = place_id where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 update public.library_entries set place_id = 'cccccccc-0000-0000-0000-000000000001' where id = 'bbbbbbbb-0000-0000-0000-000000000002';
 select ok(shared_place_id is null, '장소만 바꾸면 새 장소가 몰래 공개되지 않는다') from public.library_entries where id = 'bbbbbbbb-0000-0000-0000-000000000002';

@@ -29,8 +29,6 @@ test('독후감을 쓴 책만 모아 보여주고, 누르면 그 기록을 연�
   expect(screen.getByText('독후감 5편')).toBeOnTheScreen();
   await userEvent.press(await screen.findByRole('button', { name: /^밤의 서재.*완독, 독후감: 밤에 읽기 좋았다\.$/ }));
   expect(onOpenEntry).toHaveBeenCalledWith('entry-1');
-  expect(screen.getByRole('link', { name: '밤의 서재, 예스24에서 보기' })).toBeOnTheScreen();
-  expect(screen.getByRole('link', { name: '책 정보 제공: 예스24' })).toBeOnTheScreen();
 });
 
 test('긴 독후감은 앞부분만 읽어 준다', async () => {
