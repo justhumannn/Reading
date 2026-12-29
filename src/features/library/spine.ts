@@ -25,6 +25,8 @@ const MIN_HEIGHT = 32;
 const MAX_HEIGHT = 120;
 /** 진짜 책등은 길이의 1/4보다 얇다. 그보다 넓은 서점 그림은 '이미지 준비중' 안내다. */
 const MAX_STORE_SPINE_RATIO = 0.25;
+/** 가운데에서 이만큼까지만 어긋나게 놓는다. 더 벌어지면 작은 책이 아래 책 밖으로 삐져나와 떠 보인다. */
+const MAX_SHIFT = 12;
 
 /** 직접 이름 붙인 리커버는 서점 책등과 다르므로 크기만 빌린다. */
 export function toSpine({ genre, totalPages, edition }: LibraryEntry, book: Book | null | undefined, photoUrl: string | undefined): Spine {
@@ -50,11 +52,13 @@ export function layOutSpine({ lengthMm, thicknessMm, isOwnPhoto }: Spine, id: st
   const isUpright = image !== null && image.height >= image.width;
   const ratio = image && Math.min(image.width, image.height) / Math.max(image.width, image.height);
   const hasImage = ratio !== null && (isOwnPhoto || (isUpright && ratio <= MAX_STORE_SPINE_RATIO));
+  const margin = (screenWidth - width) / 2;
+  const shift = (toFraction(id) * 2 - 1) * Math.min(MAX_SHIFT, margin);
   const thickness = hasImage ? width * ratio : screenWidth * thicknessMm / FULL_WIDTH_MM;
   return {
     width,
     height: Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, thickness)),
-    left: (screenWidth - width) * toFraction(id),
+    left: margin + shift,
     /** 세워 찍은 사진은 눕혀야 한다. */
     isUpright,
     hasImage,

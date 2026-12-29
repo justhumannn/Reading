@@ -18,6 +18,8 @@ import { useEntryList } from './useEntryList';
 
 /** 홈에는 다 읽은 책만 쌓는다. */
 const FINISHED: LibraryFilter = { ...NO_FILTER, status: 'finished' };
+/** 가장 얇은 책으로도 휴대폰 한 화면이 차는 권수. 나눠 그리면 맨 아래 책이 나중에 끼어들어 탑이 튀어 오른다. */
+const INITIAL_SPINES = 20;
 
 type Props = { onFindBook: () => void; onScan: () => void; onOpenEntry: (entryId: string) => void };
 
@@ -42,10 +44,11 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
         data={toRows(entries, columns)}
         // 책을 더 불러와 마지막 줄이 차도 그 줄을 새로 그리지 않게, 첫 책으로 줄을 구별한다.
         keyExtractor={(row, index) => row[0]?.id ?? String(index)}
-        contentContainerStyle={listStyles.body}
+        contentContainerStyle={[listStyles.body, isTower && styles.aboveFloor]}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={isTower ? INITIAL_SPINES : undefined}
         onEndReached={loadMore}
-        // 책이 몇 권 없을 때도 탑은 화면 맨 아래에서부터 쌓인다.
+        // 책이 몇 권 없을 때도 탑은 화면 아래쪽에서부터 쌓인다.
         ListHeaderComponentStyle={isTower && entries.length > 0 && styles.aboveTower}
         ListHeaderComponent={
           <>
@@ -88,5 +91,6 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
 
 const styles = StyleSheet.create({
   aboveTower: { marginBottom: 'auto' },
+  aboveFloor: { paddingBottom: 24 },
   row: { flexDirection: 'row', paddingBottom: 12 },
 });

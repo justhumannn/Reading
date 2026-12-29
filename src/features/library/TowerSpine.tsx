@@ -41,6 +41,7 @@ export function TowerSpine({ entry, book, spine, screenWidth, onPress }: Props) 
         ) : (
           <LabelledSpine title={book.title} bookClass={spine.bookClass} height={height} />
         )}
+        <View style={styles.seam} />
       </Pressable>
     </View>
   );
@@ -59,8 +60,10 @@ function LabelledSpine({ title, bookClass, height }: { title: string; bookClass:
 }
 
 const styles = StyleSheet.create({
-  row: { alignSelf: 'center', marginTop: 2 },
+  row: { alignSelf: 'center' },
   book: { borderRadius: radius, overflow: 'hidden' },
+  // 책끼리 맞닿으므로, 색이 같은 책이 이어져도 나뉘어 보이게 한다.
+  seam: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, backgroundColor: colors.ink, opacity: 0.35, pointerEvents: 'none' },
   pressed: { opacity: 0.6 },
   photo: { overflow: 'hidden' },
   image: { position: 'absolute' },

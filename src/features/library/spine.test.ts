@@ -49,9 +49,18 @@ test('아주 얇거나 두꺼운 책도 누를 수 있고 화면을 넘지 않�
   expect(layOutSpine({ ...spine, thicknessMm: 300, lengthMm: 500 }, 'a', 375, null)).toMatchObject({ width: 375, height: 120, left: 0 });
 });
 
-test('어긋난 자리는 책마다 다르되 늘 같고, 화면 안에 있다', () => {
+test('어긋난 자리는 책마다 다르되 늘 같고, 가운데에서 조금만 벗어난다', () => {
   const lefts = ['a', 'b', 'c', 'd', 'entry-1'].map((id) => layOutSpine(spine, id, 375, null).left);
   expect(new Set(lefts).size).toBeGreaterThan(2);
   expect(layOutSpine(spine, 'a', 375, null).left).toBe(lefts[0]);
-  lefts.forEach((left) => { expect(left).toBeGreaterThanOrEqual(0); expect(left).toBeLessThanOrEqual(75); });
+  // 폭 300인 책을 375 화면 가운데에 두면 왼쪽이 37.5다.
+  lefts.forEach((left) => expect(Math.abs(left - 37.5)).toBeLessThanOrEqual(12));
+});
+
+test('화면을 거의 채우는 책도 어긋나서 화면 밖으로 나가지 않는다', () => {
+  ['a', 'b', 'c', 'd', 'entry-1'].forEach((id) => {
+    const { left, width } = layOutSpine({ ...spine, lengthMm: 246 }, id, 375, null);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(left + width).toBeLessThanOrEqual(375);
+  });
 });

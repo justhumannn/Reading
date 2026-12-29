@@ -159,6 +159,13 @@ describe('책 탑', () => {
     expect(await screen.findByText('밤의 서재')).toBeOnTheScreen();
   });
 
+  test('한 화면에 들어갈 책은 처음부터 모두 쌓여 있다', async () => {
+    const many = Array.from({ length: 14 }, (_, n) => makeEntry({ id: `entry-${n}`, status: 'finished' }));
+    entries.mockResolvedValue(toPage(many));
+    await renderHome();
+    expect(await screen.findAllByRole('button', { name: /완독/ })).toHaveLength(14);
+  });
+
   test('다 읽은 책이 없으면 책이 놓일 자리를 보여준다', async () => {
     entries.mockResolvedValue(toPage([]));
     await renderHome();
