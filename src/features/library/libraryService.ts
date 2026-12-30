@@ -15,7 +15,7 @@ const SAVE_FAILED = '저장하지 못했어요. 잠시 후 다시 시도해 주�
 /** 공개한 책 정보나 장소 이름에 쓸 수 없는 낱말이 있다. */
 const BLOCKED_WORD = 'RD001';
 const HAS_BLOCKED_WORD = '책 정보나 장소 이름에 공개할 수 없는 낱말이 있어요. 고치거나 ‘나만 보기’로 바꿔 주세요.';
-const PHOTO_KINDS: PhotoKind[] = ['cover', 'spine'];
+const PHOTO_KINDS: PhotoKind[] = ['cover', 'spine', 'place'];
 
 /** 누구의 기록인지는 서버의 접근 권한(RLS)이 가려 주므로 사용자 조건을 따로 걸지 않는다. */
 async function countEntries(status: ReadingStatus): Promise<number> {
@@ -70,7 +70,7 @@ export async function updateCustomBook(editionId: string, fields: BookInfo): Pro
 
 /**
  * 기록이 먼저 사라지면 사진만 남아 지울 길이 없으므로, 사진부터 지운다.
- * 다른 기기에서 올렸거나 올리다 끊긴 사진은 이 기기의 기록에 표시가 없으므로, 있는지 따지지 않고 두 자리 모두 지운다.
+ * 다른 기기에서 올렸거나 올리다 끊긴 사진은 이 기기의 기록에 표시가 없으므로, 있는지 따지지 않고 모든 자리를 지운다.
  */
 export async function removeEntry(entry: LibraryEntry): Promise<void> {
   await removePhotos(entry, PHOTO_KINDS);

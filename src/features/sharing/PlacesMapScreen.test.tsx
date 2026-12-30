@@ -6,7 +6,7 @@ import { DOCUMENT_VERSIONS } from '@/features/legal/documents';
 import { getCurrentCoords, LocationError, shouldLocateOnOpen } from '@/features/places/currentLocation';
 
 import { PlacesMapScreen } from './PlacesMapScreen';
-import { countBlocked, fetchSharedPlaces, unblockAll } from './sharingService';
+import { countBlocked, fetchPinPhoto, fetchSharedPlaces, unblockAll } from './sharingService';
 import { makeSharedPlace } from './testSharing';
 
 const mockInject = jest.fn();
@@ -20,7 +20,7 @@ jest.mock('expo-location', () => ({}));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/account/accountService', () => ({ ...jest.requireActual('@/features/account/accountService'), fetchConsents: jest.fn(), giveConsent: jest.fn(), recordLocationUse: jest.fn() }));
 jest.mock('@/features/places/currentLocation', () => ({ ...jest.requireActual('@/features/places/currentLocation'), getCurrentCoords: jest.fn(), shouldLocateOnOpen: jest.fn() }));
-jest.mock('./sharingService', () => ({ fetchSharedPlaces: jest.fn(), countBlocked: jest.fn(), unblockAll: jest.fn() }));
+jest.mock('./sharingService', () => ({ fetchSharedPlaces: jest.fn(), fetchPinPhoto: jest.fn(), countBlocked: jest.fn(), unblockAll: jest.fn() }));
 
 const onOpenPlace = jest.fn();
 const SEOUL = { type: 'viewed', south: 37.4, west: 126.9, north: 37.6, east: 127.1 };
@@ -121,4 +121,19 @@ test('차단한 사람이 있으면 한꺼번에 풀 수 있다', async () => {
   await press('모두 다시 보기');
   expect(unblockAll).toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByText(/보지 않고 있어요/)).toBeNull());
+});
+
+test('사진이 있는 장소는 책이 많은 곳부터 서른 곳까지 핀에 사진을 띄우고, 받지 못하면 권수만 보인다', async () => {
+  const places = Array.from({ length: 32 }, (_, n) => makeSharedPlace({ id: `p${n}`, photoEntryId: n === 0 ? null : `entry-${n}` }));
+  jest.mocked(fetchSharedPlaces).mockResolvedValue(places);
+  jest.mocked(fetchPinPhoto).mockImplementation(async (entryId) => {
+    if (entryId === 'entry-2') throw new Error('offline');
+    return `data:image/jpeg;base64,${entryId}`;
+  });
+  await renderMap();
+  await send(SEOUL);
+  await waitFor(() => expect(mockInject.mock.lastCall![0]).toContain('entry-30'));
+  const pins = JSON.parse(JSON.parse(/^receive\((.*)\);true;$/.exec(mockInject.mock.lastCall![0])![1]!)) as { id: string; photo?: string }[];
+  expect(pins).toHaveLength(32);
+  expect(pins.filter(({ photo }) => !photo).map(({ id }) => id)).toEqual(['p0', 'p2', 'p31']);
 });

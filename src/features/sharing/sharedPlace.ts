@@ -14,13 +14,19 @@ export const sharedPlaceSchema = z.object({
   lat: z.number(),
   lng: z.number(),
   book_count: z.number(),
-}).transform(({ book_count, ...place }) => ({ ...place, bookCount: book_count }));
+  photo_entry_id: text,
+}).transform(({ book_count, photo_entry_id, ...place }) => ({
+  ...place,
+  bookCount: book_count,
+  /** 핀에 띄울 장소 사진을 찍은 책. 사진이 없으면 null. */
+  photoEntryId: photo_entry_id,
+}));
 
 /** 누군가 읽은 책을 놓아 둔 장소. */
 export type SharedPlace = z.output<typeof sharedPlaceSchema>;
 
 /** 서버는 누구의 책인지 알려주지 않는다. id는 신고하거나 차단할 때만 쓴다. */
-export type SharedBook = ShelfBook & { hasCover: boolean; isMine: boolean };
+export type SharedBook = ShelfBook & { hasCover: boolean; hasPlacePhoto: boolean; isMine: boolean };
 
 export const sharedBookSchema = z.object({
   entry_id: z.string(),
@@ -32,6 +38,7 @@ export const sharedBookSchema = z.object({
   author: text,
   publisher: text,
   has_cover: z.boolean(),
+  has_place_photo: z.boolean(),
   is_mine: z.boolean(),
 }).transform((row): SharedBook => ({
   id: row.entry_id,
@@ -39,6 +46,7 @@ export const sharedBookSchema = z.object({
     id: row.entry_id, source: row.source, sourceItemId: row.source_item_id, isbn13: row.isbn13, label: row.edition_label, title: row.title, author: row.author, publisher: row.publisher,
   },
   hasCover: row.has_cover,
+  hasPlacePhoto: row.has_place_photo,
   isMine: row.is_mine,
 }));
 

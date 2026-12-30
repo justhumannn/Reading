@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image, Modal, StyleSheet, Text, View } from 'react-native';
-import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -11,17 +10,17 @@ import { colors, radius } from '@/theme';
 
 import type { CropArea } from './cropArea';
 import type { LibraryEntry } from './entry';
-import { PhotoCropper } from './PhotoCropper';
+import { PhotoCropperModal } from './PhotoCropperModal';
 import { cropPhoto, type Photo, type PhotoSource, pickPhoto } from './photoPicker';
-import { deletePhoto, type PhotoKind, photoTime, savePhoto } from './photoService';
+import { type BookPhotoKind, deletePhoto, photoTime, savePhoto } from './photoService';
 import { usePhotoUrls } from './useLibraryBooks';
 
-const NAMES: Record<PhotoKind, string> = { cover: '표지', spine: '책등' };
+const NAMES: Record<BookPhotoKind, string> = { cover: '표지', spine: '책등' };
 
 /** 표지와 책등을 찍어 두는 곳. 사진은 기록과 따로, 고르는 즉시 저장된다. */
 export function PhotoSection({ entry }: { entry: LibraryEntry }) {
   const queryClient = useQueryClient();
-  const [cropping, setCropping] = useState<{ kind: PhotoKind; photo: Photo } | null>(null);
+  const [cropping, setCropping] = useState<{ kind: BookPhotoKind; photo: Photo } | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['library'] });
 
   const finishCropping = () => {
@@ -30,7 +29,7 @@ export function PhotoSection({ entry }: { entry: LibraryEntry }) {
   };
 
   const pick = useMutation({
-    mutationFn: async ({ kind, source }: { kind: PhotoKind; source: PhotoSource }) => {
+    mutationFn: async ({ kind, source }: { kind: BookPhotoKind; source: PhotoSource }) => {
       const photo = await pickPhoto(source);
       return photo && { kind, photo };
     },
@@ -38,20 +37,20 @@ export function PhotoSection({ entry }: { entry: LibraryEntry }) {
     onError: clearTempPhotos,
   });
   const save = useMutation({
-    mutationFn: async ({ kind, photo, area }: { kind: PhotoKind; photo: Photo; area: CropArea }) => savePhoto(entry, kind, await cropPhoto(photo, area)),
+    mutationFn: async ({ kind, photo, area }: { kind: BookPhotoKind; photo: Photo; area: CropArea }) => savePhoto(entry, kind, await cropPhoto(photo, area)),
     onSuccess: async () => {
       await refresh();
       finishCropping();
     },
   });
-  const remove = useMutation({ mutationFn: (kind: PhotoKind) => deletePhoto(entry, kind), onSettled: refresh });
+  const remove = useMutation({ mutationFn: (kind: BookPhotoKind) => deletePhoto(entry, kind), onSettled: refresh });
   const isBusy = pick.isPending || remove.isPending;
 
-  const choose = (kind: PhotoKind, source: PhotoSource) => {
+  const choose = (kind: BookPhotoKind, source: PhotoSource) => {
     remove.reset();
     pick.mutate({ kind, source });
   };
-  const handleRemove = async (kind: PhotoKind) => {
+  const handleRemove = async (kind: BookPhotoKind) => {
     const isConfirmed = await confirm({ title: `${NAMES[kind]} 사진을 지울까요?`, message: '지운 사진은 되돌릴 수 없어요.', confirmLabel: '지우기' });
     if (!isConfirmed) return;
     pick.reset();
@@ -70,25 +69,20 @@ export function PhotoSection({ entry }: { entry: LibraryEntry }) {
       ))}
       <ErrorMessage message={(pick.error ?? remove.error)?.message ?? null} />
       <Text style={styles.hint}>책등 사진은 나만 볼 수 있어요. 표지 사진은 책을 장소에 공개했을 때만 다른 사람에게도 보여요.</Text>
-      <Modal visible={cropping !== null} animationType="slide" onRequestClose={closeCropper}>
-        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-          {cropping && (
-            <PhotoCropper
-              title={`${NAMES[cropping.kind]}만 남기기`}
-              photo={cropping.photo}
-              isSaving={save.isPending}
-              error={save.error}
-              onConfirm={(area) => save.mutate({ ...cropping, area })}
-              onCancel={closeCropper}
-            />
-          )}
-        </SafeAreaProvider>
-      </Modal>
+      <PhotoCropperModal
+        title={cropping ? `${NAMES[cropping.kind]}만 남기기` : ''}
+        hint="테두리를 끌어 책만 남겨 주세요."
+        photo={cropping?.photo ?? null}
+        isSaving={save.isPending}
+        error={save.error}
+        onConfirm={(area) => cropping && save.mutate({ ...cropping, area })}
+        onCancel={closeCropper}
+      />
     </View>
   );
 }
 
-type SlotProps = { entry: LibraryEntry; kind: PhotoKind; disabled: boolean; onChoose: (source: PhotoSource) => void; onRemove: () => void };
+type SlotProps = { entry: LibraryEntry; kind: BookPhotoKind; disabled: boolean; onChoose: (source: PhotoSource) => void; onRemove: () => void };
 
 function PhotoSlot({ entry, kind, disabled, onChoose, onRemove }: SlotProps) {
   const [result] = usePhotoUrls([entry], kind);

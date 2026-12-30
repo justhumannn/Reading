@@ -1,8 +1,11 @@
 import { supabase } from '@/lib/supabase';
 
 import type { LibraryEntry } from './entry';
+import type { PlacePhoto } from './photoPicker';
 
-export type PhotoKind = 'cover' | 'spine';
+/** 책을 찍은 사진. 서재에 보여준다. */
+export type BookPhotoKind = 'cover' | 'spine';
+export type PhotoKind = BookPhotoKind | 'place';
 type PhotoOwner = Pick<LibraryEntry, 'id' | 'userId'>;
 
 const BUCKET = 'book-photos';
@@ -10,26 +13,39 @@ const URL_LIFETIME_SECONDS = 60 * 60;
 const SAVE_FAILED = '사진을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const DELETE_FAILED = '사진을 지우지 못했어요. 잠시 후 다시 시도해 주세요.';
 
-const toPath = ({ id, userId }: PhotoOwner, kind: PhotoKind) => `${userId}/${id}/${kind}.jpg`;
-export const photoTime = (entry: LibraryEntry, kind: PhotoKind) => (kind === 'cover' ? entry.coverPhotoAt : entry.spinePhotoAt);
+type PhotoFile = PhotoKind | 'place-thumb';
+const FILES: Record<PhotoKind, PhotoFile[]> = { cover: ['cover'], spine: ['spine'], place: ['place', 'place-thumb'] };
+const TIME_FIELDS = { cover: 'coverPhotoAt', spine: 'spinePhotoAt', place: 'placePhotoAt' } as const satisfies Record<PhotoKind, keyof LibraryEntry>;
+
+const toPath = ({ id, userId }: PhotoOwner, file: PhotoFile) => `${userId}/${id}/${file}.jpg`;
+export const photoTime = (entry: LibraryEntry, kind: PhotoKind) => entry[TIME_FIELDS[kind]];
 
 async function setPhotoTime(entryId: string, kind: PhotoKind, time: string | null, failureMessage: string): Promise<void> {
-  const changes = kind === 'cover' ? { cover_photo_at: time } : { spine_photo_at: time };
-  const { error } = await supabase.from('library_entries').update(changes).eq('id', entryId);
+  const { error } = await supabase.from('library_entries').update({ [`${kind}_photo_at`]: time }).eq('id', entryId);
   if (error) throw new Error(failureMessage);
 }
 
 /** 책마다 자리가 정해져 있어, 새 사진을 올리면 전 사진은 남지 않는다. */
-export async function savePhoto(entry: PhotoOwner, kind: PhotoKind, jpegBase64: string): Promise<void> {
+async function upload(entry: PhotoOwner, file: PhotoFile, jpegBase64: string): Promise<void> {
   const bytes = Uint8Array.from(atob(jpegBase64), (char) => char.charCodeAt(0));
-  const { error } = await supabase.storage.from(BUCKET).upload(toPath(entry, kind), bytes, { contentType: 'image/jpeg', upsert: true });
+  const { error } = await supabase.storage.from(BUCKET).upload(toPath(entry, file), bytes, { contentType: 'image/jpeg', upsert: true });
   if (error) throw new Error(SAVE_FAILED);
+}
+
+export async function savePhoto(entry: PhotoOwner, kind: BookPhotoKind, jpegBase64: string): Promise<void> {
+  await upload(entry, kind, jpegBase64);
   await setPhotoTime(entry.id, kind, new Date().toISOString(), SAVE_FAILED);
+}
+
+/** 책을 공개한 다음에 부른다. 공개하지 않은 책이면 서버가 사진을 붙이지 않는다. */
+export async function savePlacePhoto(entry: PhotoOwner, { jpegBase64, thumbBase64 }: PlacePhoto): Promise<void> {
+  await Promise.all([upload(entry, 'place', jpegBase64), upload(entry, 'place-thumb', thumbBase64)]);
+  await setPhotoTime(entry.id, 'place', new Date().toISOString(), SAVE_FAILED);
 }
 
 export async function removePhotos(entry: PhotoOwner, kinds: PhotoKind[]): Promise<void> {
   if (kinds.length === 0) return;
-  const { error } = await supabase.storage.from(BUCKET).remove(kinds.map((kind) => toPath(entry, kind)));
+  const { error } = await supabase.storage.from(BUCKET).remove(kinds.flatMap((kind) => FILES[kind]).map((file) => toPath(entry, file)));
   if (error) throw new Error(DELETE_FAILED);
 }
 

@@ -13,10 +13,11 @@ import { colors } from '@/theme';
 
 import { ReportScreen } from './ReportScreen';
 import { describeSharedPlace, type SharedBook } from './sharedPlace';
-import { fetchPlaceBooks, fetchSharedCover, fetchSharedPlace } from './sharingService';
+import { SharedPlacePhoto } from './SharedPlacePhoto';
+import { fetchPlaceBooks, fetchSharedPhoto, fetchSharedPlace } from './sharingService';
+import { SHARED_PHOTO_STALE_MS } from './usePinPhotos';
 
 const COVER_WIDTH = 64;
-const COVER_STALE_MS = 10 * 60 * 1000;
 
 function usePlaceBooks(placeId: string) {
   const list = useInfiniteQuery({
@@ -33,7 +34,7 @@ function usePlaceBooks(placeId: string) {
 function useSharedBooks(shared: SharedBook[]) {
   const covers = useQueries({
     queries: shared.map(({ id, hasCover }) => ({
-      queryKey: ['shared-cover', id], queryFn: () => fetchSharedCover(id), enabled: hasCover, staleTime: COVER_STALE_MS, retry: 1,
+      queryKey: ['shared-photo', 'cover', id], queryFn: () => fetchSharedPhoto(id, 'cover'), enabled: hasCover, staleTime: SHARED_PHOTO_STALE_MS, retry: 1,
     })),
   });
   const { details, isLoading, hasError, retry } = useBookDetails(shared);
@@ -110,6 +111,7 @@ function SharedBookRow({ shared, book, onReport }: { shared: SharedBook; book: S
   return (
     <View style={styles.row}>
       <BookSummary key={book.coverUrl} book={{ ...book, publishedOn: null, pages: null }} coverWidth={COVER_WIDTH} note={shared.isMine ? '내가 놓은 책' : undefined} />
+      {shared.hasPlacePhoto && <SharedPlacePhoto entryId={shared.id} title={book.title} />}
       {!shared.isMine && <View style={styles.report}><Button variant="plain" label="신고하거나 차단하기" accessibilityLabel={`${book.title}, 신고하거나 차단하기`} onPress={onReport} /></View>}
     </View>
   );

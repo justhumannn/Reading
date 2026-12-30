@@ -11,7 +11,7 @@ export type LegalDocumentId = 'terms' | 'privacy' | 'location';
  * 문서의 시행일이자 판. 내용을 바꾸면 날짜도 바꾼다.
  * 이용약관과 위치기반서비스 이용약관은 날짜가 바뀌면 앱이 다시 동의를 받는다.
  */
-export const DOCUMENT_VERSIONS: Record<LegalDocumentId, string> = { terms: '2027-01-01', privacy: '2027-01-01', location: '2027-01-01' };
+export const DOCUMENT_VERSIONS: Record<LegalDocumentId, string> = { terms: '2027-01-10', privacy: '2027-01-10', location: '2027-01-01' };
 
 export const APP_NAME = 'Reading';
 export const MIN_AGE = 14;

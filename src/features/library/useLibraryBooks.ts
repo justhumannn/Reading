@@ -20,7 +20,7 @@ const createPhotoLoader = (kind: PhotoKind) => createBatchLoader(async (entries:
   const urls = await fetchPhotoUrls(entries, kind);
   return entries.map(({ id }) => urls[id] ?? new Error('사진 주소를 받지 못했다'));
 }, MAX_PHOTOS);
-const loadPhotoUrl = { cover: createPhotoLoader('cover'), spine: createPhotoLoader('spine') };
+const loadPhotoUrl = { cover: createPhotoLoader('cover'), spine: createPhotoLoader('spine'), place: createPhotoLoader('place') };
 
 /** 내가 찍은 사진의 주소. 사진이 없거나 아직 받지 못했으면 data가 undefined다. */
 export function usePhotoUrls(entries: LibraryEntry[], kind: PhotoKind) {

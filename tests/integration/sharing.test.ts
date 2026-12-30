@@ -15,6 +15,7 @@ let aliceId: string;
 let placeId: string;
 let entryId: string;
 let coverPath: string;
+let placePath: string;
 
 const booksAt = async (client: SupabaseClient) => (await client.rpc('place_books', { p_place_id: placeId })).data as Record<string, unknown>[];
 const placesAround = async (client: SupabaseClient) => (await client.rpc('shared_places', AROUND)).data as Record<string, unknown>[];
@@ -35,6 +36,16 @@ beforeAll(async () => {
   await alice.from('library_entries').update({ cover_photo_at: new Date().toISOString() }).eq('id', entryId);
 });
 
+const uploadPlacePhoto = async () => {
+  const photos = alice.storage.from('book-photos');
+  placePath = `${aliceId}/${entryId}/place.jpg`;
+  for (const [path, byte] of [[placePath, 2], [placePath.replace('place.jpg', 'place-thumb.jpg'), 3]] as const) {
+    expect((await photos.upload(path, new Uint8Array(100).fill(byte), { contentType: 'image/jpeg', upsert: true })).error).toBeNull();
+  }
+  expect((await alice.from('library_entries').update({ place_photo_at: new Date().toISOString() }).eq('id', entryId)).error).toBeNull();
+};
+const askCovers = async (client: SupabaseClient, body: object) => (await client.functions.invoke('covers', { body })).data?.data;
+
 const coverFor = async (client: SupabaseClient) => (await client.functions.invoke('covers', { body: { entryId } })).data as { data: { jpegBase64: string } } | null;
 
 test('공개하기 전에는 장소, 책, 표지가 모두 보이지 않는다', async () => {
@@ -53,6 +64,22 @@ test('공개하면 책과 장소와 표지만 보이고, 누구의 책인지는 
   expect(Buffer.from(cover.data.data.jpegBase64, 'base64')).toEqual(Buffer.alloc(100, 1));
   const seen = JSON.stringify([places, books, cover.data, [...(cover.response?.headers ?? [])]]);
   for (const secret of [aliceId, '비밀 독후감', 'alice-', 'last-modified']) expect(seen).not.toContain(secret);
+});
+
+test('책과 함께 찍은 장소 사진이 지도와 장소에 보이고, 누가 찍었는지는 드러나지 않는다', async () => {
+  expect(await placesAround(bob)).toEqual([expect.objectContaining({ photo_entry_id: null })]);
+  expect(await askCovers(bob, { entryId, kind: 'place' })).toBeUndefined();
+  await uploadPlacePhoto();
+  const places = await placesAround(bob);
+  const books = await booksAt(bob);
+  expect(places).toEqual([expect.objectContaining({ photo_entry_id: entryId })]);
+  expect(books).toEqual([expect.objectContaining({ has_place_photo: true })]);
+  const photo = await askCovers(bob, { entryId, kind: 'place' });
+  expect(Buffer.from(photo.jpegBase64, 'base64')).toEqual(Buffer.alloc(100, 2));
+  const pins = await askCovers(bob, { pinEntryIds: [entryId, placeId] });
+  expect(pins.photos).toEqual([{ entryId, jpegBase64: Buffer.alloc(100, 3).toString('base64') }]);
+  expect(JSON.stringify([places, books, photo, pins])).not.toContain(aliceId);
+  expect((await bob.storage.from('book-photos').createSignedUrl(placePath, 60)).error).not.toBeNull();
 });
 
 test('까닭 없이 신고해도 누구의 책인지 오류에 드러나지 않는다', async () => {
@@ -75,6 +102,7 @@ test('차단하면 보이지 않고, 풀면 다시 보인다', async () => {
   expect((await bob.rpc('block_sharer', { p_entry_id: entryId })).error).toBeNull();
   expect(await booksAt(bob)).toEqual([]);
   expect(await coverFor(bob)).toBeNull();
+  expect(await askCovers(bob, { pinEntryIds: [entryId] })).toEqual({ photos: [] });
   expect((await bob.rpc('count_blocked_sharers')).data).toBe(1);
   expect((await bob.rpc('unblock_all_sharers')).error).toBeNull();
   expect(await booksAt(bob)).toHaveLength(1);
@@ -86,5 +114,6 @@ test('신고한 책은 나에게만 사라지고, 공개를 그만두면 모두�
   expect(await booksAt(alice)).toHaveLength(1);
   expect((await share(null)).error).toBeNull();
   expect(await booksAt(alice)).toEqual([]);
+  expect((await alice.from('library_entries').select('place_photo_at').eq('id', entryId).single()).data).toEqual({ place_photo_at: null });
   expect((await bob.rpc('report_shared_book', { p_entry_id: entryId, p_reason: 'cover' })).error?.code).toBe('P0002');
 });

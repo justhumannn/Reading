@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 
-import { deletePhoto, fetchPhotoUrls, removePhotos, savePhoto } from './photoService';
+import { deletePhoto, fetchPhotoUrls, removePhotos, savePhoto, savePlacePhoto } from './photoService';
 import { makeEntry } from './testEntries';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn(), storage: { from: jest.fn() } } }));
@@ -31,6 +31,24 @@ test('올리지 못하면 시각을 남기지 않는다', async () => {
   bucket.upload.mockResolvedValue({ error: new Error('offline') });
   await expect(savePhoto(makeEntry(), 'spine', btoa('x'))).rejects.toThrow(/사진을 저장하지 못했어요/);
   expect(update).not.toHaveBeenCalled();
+});
+
+test('장소 사진은 핀에 넣을 작은 사진까지 모두 올린 다음에 시각을 남긴다', async () => {
+  await savePlacePhoto(makeEntry(), { jpegBase64: btoa('big'), thumbBase64: btoa('small') });
+  expect(bucket.upload.mock.calls.map(([path, body]) => [path, new TextDecoder().decode(body)])).toEqual([
+    ['user-1/entry-1/place.jpg', 'big'], ['user-1/entry-1/place-thumb.jpg', 'small'],
+  ]);
+  expect(update).toHaveBeenCalledWith({ place_photo_at: expect.stringMatching(/^\d{4}-.*Z$/) });
+  update.mockClear();
+  bucket.upload.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error('offline') });
+  await expect(savePlacePhoto(makeEntry(), { jpegBase64: btoa('big'), thumbBase64: btoa('small') })).rejects.toThrow(/사진을 저장하지 못했어요/);
+  expect(update).not.toHaveBeenCalled();
+});
+
+test('장소 사진을 지우면 작은 사진도 함께 지운다', async () => {
+  await deletePhoto(makeEntry(), 'place');
+  expect(bucket.remove).toHaveBeenCalledWith(['user-1/entry-1/place.jpg', 'user-1/entry-1/place-thumb.jpg']);
+  expect(update).toHaveBeenCalledWith({ place_photo_at: null });
 });
 
 test('사진을 지우면 파일과 시각을 함께 비운다', async () => {

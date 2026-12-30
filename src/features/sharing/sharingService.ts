@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { createBatchLoader } from '@/lib/batchLoader';
 import { supabase } from '@/lib/supabase';
 
 import { type Bounds, type SharedBook, sharedBookSchema, type SharedPlace, sharedPlaceSchema } from './sharedPlace';
@@ -12,9 +13,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 export const REPORT_REASONS = [
-  ['cover', '보기 불편한 표지 사진'],
+  ['cover', '보기 불편한 사진'],
   ['text', '욕설이나 광고가 적힌 책, 장소 이름'],
-  ['privacy', '누군가의 집이나 개인정보가 드러남'],
+  ['privacy', '누군가의 얼굴이나 집, 개인정보가 드러남'],
   ['other', '그 밖의 문제'],
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number][0];
@@ -40,15 +41,32 @@ export async function fetchPlaceBooks(placeId: string, page: number): Promise<{ 
   return { books, hasMore: books.length === PAGE_SIZE };
 }
 
-const coverSchema = z.object({ data: z.object({ jpegBase64: z.base64() }) });
+const photoSchema = z.object({ jpegBase64: z.base64() });
+const pinsSchema = z.object({ photos: z.array(photoSchema.extend({ entryId: z.string() })) });
+/** 서버 함수 covers가 한 번에 받는 핀 사진의 수. */
+const MAX_PINS = 20;
+const PHOTO_FAILED = '사진을 불러오지 못했어요.';
 
-/** 남이 찍은 표지는 누가 언제 올렸는지 드러나지 않게, 서버 함수가 사진의 내용만 보내준다. */
-export async function fetchSharedCover(entryId: string): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('covers', { body: { entryId } });
-  const cover = coverSchema.safeParse(data);
-  if (error || !cover.success) throw new Error('표지를 불러오지 못했어요.');
-  return `data:image/jpeg;base64,${cover.data.data.jpegBase64}`;
+/** 남이 찍은 사진은 누가 언제 올렸는지 드러나지 않게, 서버 함수가 사진의 내용만 보내준다. */
+async function invokeCovers<T>(body: object, schema: z.ZodType<T>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('covers', { body });
+  const answer = z.object({ data: schema }).safeParse(data);
+  if (error || !answer.success) throw new Error(PHOTO_FAILED);
+  return answer.data.data;
 }
+
+const toUri = (jpegBase64: string) => `data:image/jpeg;base64,${jpegBase64}`;
+
+export async function fetchSharedPhoto(entryId: string, kind: 'cover' | 'place'): Promise<string> {
+  return toUri((await invokeCovers({ entryId, kind }, photoSchema)).jpegBase64);
+}
+
+/** 지도의 핀에 넣을 작은 장소 사진. 거의 동시에 부르면 묶어서 받는다. */
+export const fetchPinPhoto: (entryId: string) => Promise<string> = createBatchLoader(async (entryIds: string[]) => {
+  const { photos } = await invokeCovers({ pinEntryIds: entryIds }, pinsSchema);
+  const uris = new Map(photos.map(({ entryId, jpegBase64 }) => [entryId, toUri(jpegBase64)]));
+  return entryIds.map((entryId) => uris.get(entryId) ?? new Error(PHOTO_FAILED));
+}, MAX_PINS);
 
 export async function reportBook(entryId: string, reason: ReportReason): Promise<void> {
   await call('report_shared_book', { p_entry_id: entryId, p_reason: reason }, '신고하지 못했어요. 잠시 후 다시 시도해 주세요.');

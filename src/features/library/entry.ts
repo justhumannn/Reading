@@ -9,7 +9,7 @@ export type ReadingStatus = z.infer<typeof readingStatusSchema>;
 /** 아직 읽지 않은 책의 상태. 별점과 독후감, 장소를 묻지 않는다. owned는 갖고 있는 책이다. */
 export const UNREAD_STATUSES: readonly ReadingStatus[] = ['want', 'owned'];
 
-export const ENTRY_COLUMNS = `id, user_id, status, rating, review, genre, total_pages, current_page, started_on, finished_on, cover_photo_at, spine_photo_at, shared_place_id, hidden_at,
+export const ENTRY_COLUMNS = `id, user_id, status, rating, review, genre, total_pages, current_page, started_on, finished_on, cover_photo_at, spine_photo_at, place_photo_at, shared_place_id, hidden_at,
   edition:book_editions(id, source, source_item_id, isbn13, edition_label, title, author, publisher),
   place:places(id, source, name, category, address)`;
 
@@ -28,6 +28,7 @@ export const entryRowSchema = z.object({
   finished_on: text,
   cover_photo_at: text,
   spine_photo_at: text,
+  place_photo_at: text,
   edition: z.object({
     id: z.string(), source: z.enum(['yes24', 'nl', 'user']), source_item_id: text, isbn13: text, edition_label: text, title: text, author: text, publisher: text,
   }),
@@ -47,6 +48,8 @@ export const entryRowSchema = z.object({
   finishedOn: row.finished_on,
   coverPhotoAt: row.cover_photo_at,
   spinePhotoAt: row.spine_photo_at,
+  /** 책과 장소를 함께 찍은 사진. 책을 그 장소에 공개하는 동안에만 있다. */
+  placePhotoAt: row.place_photo_at,
   edition: {
     id: row.edition.id,
     source: row.edition.source,

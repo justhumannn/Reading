@@ -103,7 +103,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "책 바코드를 읽고, 책의 표지와 책등을 찍을 때 카메라를 사용합니다.",
+          "cameraPermission": "책 바코드를 읽고, 책의 표지와 책등, 책을 읽은 장소를 찍을 때 카메라를 사용합니다.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -111,7 +111,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "책 바코드를 읽고, 책의 표지와 책등을 찍을 때 카메라를 사용합니다.",
+          "cameraPermission": "책 바코드를 읽고, 책의 표지와 책등, 책을 읽은 장소를 찍을 때 카메라를 사용합니다.",
           "photosPermission": "내 책의 표지와 책등 사진을 고를 때 사용합니다.",
           "microphonePermission": false
         }

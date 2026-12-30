@@ -11,8 +11,8 @@ import { clearTempPhotos } from '@/lib/tempPhotos';
 
 import { EntryScreen } from './EntryScreen';
 import { fetchEntry, removeEntry, updateRecord } from './libraryService';
-import { cropPhoto, pickPhoto } from './photoPicker';
-import { deletePhoto, fetchPhotoUrls, savePhoto } from './photoService';
+import { cropPhoto, cropPlacePhoto, pickPhoto } from './photoPicker';
+import { deletePhoto, fetchPhotoUrls, removePhotos, savePhoto, savePlacePhoto } from './photoService';
 import { customEdition, makeEntry } from './testEntries';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -24,8 +24,8 @@ jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('@/lib/useLeaveGuard', () => ({ useLeaveGuard: () => (navigate: () => void) => navigate() }));
 jest.mock('./libraryService', () => ({ fetchEntry: jest.fn(), updateRecord: jest.fn(), removeEntry: jest.fn() }));
 jest.mock('@/lib/tempPhotos', () => ({ clearTempPhotos: jest.fn() }));
-jest.mock('./photoPicker', () => ({ pickPhoto: jest.fn(), cropPhoto: jest.fn() }));
-jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), savePhoto: jest.fn(), deletePhoto: jest.fn(), fetchPhotoUrls: jest.fn() }));
+jest.mock('./photoPicker', () => ({ pickPhoto: jest.fn(), cropPhoto: jest.fn(), cropPlacePhoto: jest.fn() }));
+jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), savePhoto: jest.fn(), savePlacePhoto: jest.fn(), removePhotos: jest.fn(), deletePhoto: jest.fn(), fetchPhotoUrls: jest.fn() }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 const props = { entryId: 'entry-1', onDone: jest.fn(), onEditInfo: jest.fn() };
@@ -34,7 +34,7 @@ const press = async (name: string) => userEvent.press(await screen.findByRole('b
 
 async function renderEntry(entry = makeEntry()) {
   jest.mocked(fetchEntry).mockResolvedValue(entry);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } } });
   await render(<QueryClientProvider client={client}><EntryScreen {...props} /></QueryClientProvider>);
 }
 
@@ -182,7 +182,7 @@ test('직접 등록한 책만 책 정보를 고칠 수 있다', async () => {
 
 test('지워진 기록이면 알려주고, 못 불러오면 다시 시도할 수 있다', async () => {
   jest.mocked(fetchEntry).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(null);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } } });
   await render(<QueryClientProvider client={client}><EntryScreen {...props} /></QueryClientProvider>);
   await press('다시 시도');
   expect(await screen.findByText('서재에 없는 책이에요')).toBeOnTheScreen();
@@ -239,4 +239,114 @@ test('직접 만든 장소는 자리가 드러난다고 알리고, 그만두면 
 test('신고로 가려진 책이면 알려준다', async () => {
   await renderEntry(makeEntry({ place: makePlace(), isShared: true, isHidden: true }));
   expect(await screen.findByText(/신고가 여러 번 들어와/)).toBeOnTheScreen();
+});
+
+describe('장소 사진', () => {
+  const PLACE_PHOTO = { jpegBase64: 'YmlnCg==', thumbBase64: 'c21hbGw=' };
+  const shared = makeEntry({ place: makePlace(), isShared: true });
+  const withPhoto = { ...shared, placePhotoAt: '2026-12-28T00:00:00Z' };
+  const takePhoto = async (label = '장소 사진 찍기') => {
+    jest.mocked(pickPhoto).mockResolvedValue(PHOTO);
+    jest.mocked(cropPlacePhoto).mockResolvedValue(PLACE_PHOTO);
+    await press(label);
+    await press('이대로 쓰기');
+    await waitFor(() => expect(screen.queryByRole('button', { name: '이대로 쓰기' })).toBeNull());
+  };
+
+  test('공개하기로 하면 찍을 수 있고, 저장할 때 기록 다음에 올린다', async () => {
+    const order: string[] = [];
+    jest.mocked(updateRecord).mockImplementation(async () => { order.push('record'); });
+    jest.mocked(savePlacePhoto).mockImplementation(async () => { order.push('photo'); });
+    const entry = makeEntry({ place: makePlace() });
+    await renderEntry(entry);
+    await screen.findByRole('radio', { name: '나만 보기' });
+    expect(screen.queryByRole('button', { name: '장소 사진 찍기' })).toBeNull();
+    await userEvent.press(screen.getByRole('radio', { name: '이 장소에 공개' }));
+    expect(screen.getByText(/얼굴/)).toBeOnTheScreen();
+    await takePhoto();
+    expect(pickPhoto).toHaveBeenCalledWith('camera', { hasAlbum: false });
+    expect(clearTempPhotos).toHaveBeenCalled();
+    expect(screen.getByLabelText('책과 함께 찍은 장소 사진').props.source).toEqual({ uri: 'data:image/jpeg;base64,YmlnCg==' });
+    expect(savePlacePhoto).not.toHaveBeenCalled();
+    await press('저장');
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+    expect(order).toEqual(['record', 'photo']);
+    expect(savePlacePhoto).toHaveBeenCalledWith(entry, PLACE_PHOTO);
+  });
+
+  test('사진 없이도 공개할 수 있다', async () => {
+    await renderEntry(shared);
+    await screen.findByRole('button', { name: '장소 사진 찍기' });
+    await press('저장');
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+    expect(savePlacePhoto).not.toHaveBeenCalled();
+    expect(removePhotos).not.toHaveBeenCalled();
+  });
+
+  test('사진만 올리지 못하면 알려주고, 다시 저장하면 다시 올린다', async () => {
+    jest.mocked(savePlacePhoto).mockRejectedValueOnce(new Error('offline'));
+    await renderEntry(shared);
+    await takePhoto();
+    await press('저장');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/기록은 저장했지만/);
+    expect(props.onDone).not.toHaveBeenCalled();
+    await press('저장');
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+    expect(savePlacePhoto).toHaveBeenCalledTimes(2);
+  });
+
+  test('카메라를 닫으면 아무 일도 없고, 쓸 수 없으면 알려준다', async () => {
+    await renderEntry(shared);
+    jest.mocked(pickPhoto).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('카메라를 쓸 수 없어요.'));
+    await press('장소 사진 찍기');
+    expect(screen.queryByRole('button', { name: '이대로 쓰기' })).toBeNull();
+    await press('장소 사진 찍기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('카메라를 쓸 수 없어요.');
+  });
+
+  test('자르다가 그만두면 찍은 사진을 버린다', async () => {
+    jest.mocked(pickPhoto).mockResolvedValue(PHOTO);
+    await renderEntry(shared);
+    await press('장소 사진 찍기');
+    await press('취소');
+    expect(clearTempPhotos).toHaveBeenCalled();
+    expect(screen.queryByLabelText('책과 함께 찍은 장소 사진')).toBeNull();
+  });
+
+  test('올려 둔 사진을 보여주고, 저장할 때 지운다', async () => {
+    await renderEntry(withPhoto);
+    expect((await screen.findByLabelText('책과 함께 찍은 장소 사진')).props.source).toEqual({ uri: 'https://photo' });
+    await press('장소 사진 지우기');
+    expect(screen.queryByLabelText('책과 함께 찍은 장소 사진')).toBeNull();
+    expect(deletePhoto).not.toHaveBeenCalled();
+    await press('저장');
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+    expect(deletePhoto).toHaveBeenCalledWith(withPhoto, 'place');
+  });
+
+  test('공개를 그만두면 사진도 지워진다고 알리고, 파일까지 치운다', async () => {
+    jest.mocked(removePhotos).mockRejectedValue(new Error('offline'));
+    await renderEntry(withPhoto);
+    await screen.findByLabelText('책과 함께 찍은 장소 사진');
+    expect(screen.queryByText(/장소 사진은 지워져요/)).toBeNull();
+    await userEvent.press(screen.getByRole('radio', { name: '나만 보기' }));
+    expect(screen.getByText(/장소 사진은 지워져요/)).toBeOnTheScreen();
+    await press('저장');
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+    expect(removePhotos).toHaveBeenCalledWith(withPhoto, ['place']);
+  });
+
+  test('찍은 뒤에 장소를 바꾸면 전의 장소에서 찍은 사진은 올리지 않는다', async () => {
+    jest.mocked(fetchRecentPlaces).mockResolvedValue([makePlace({ id: 'place-2', name: '모의서점', category: '서점' })]);
+    await renderEntry(shared);
+    await takePhoto();
+    await press('장소 바꾸기');
+    await press('모의서점, 서점, 모의특별시 모의로 1');
+    await userEvent.press(await screen.findByRole('radio', { name: '이 장소에 공개' }));
+    expect(screen.queryByLabelText('책과 함께 찍은 장소 사진')).toBeNull();
+    await press('저장');
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
+    expect(updateRecord).toHaveBeenCalledWith('entry-1', expect.objectContaining({ shared_place_id: 'place-2' }));
+    expect(savePlacePhoto).not.toHaveBeenCalled();
+  });
 });
