@@ -1,4 +1,4 @@
-import { describeFilter, describeShown, type LibraryFilter, NO_FILTER, resolveFilter } from './libraryFilter';
+import { describeFilter, type LibraryFilter, NO_FILTER, resolveFilter } from './libraryFilter';
 
 const TODAY = '2026-12-28';
 const resolve = (changes: Partial<LibraryFilter>) => resolveFilter({ ...NO_FILTER, ...changes }, TODAY);
@@ -47,13 +47,4 @@ test('걸어 둔 조건을 한 줄로 적는다', () => {
   expect(describe({ period: 'custom', to: '2026-03-01' })).toBe('완독, 2026-03-01까지');
   expect(describe({ period: 'custom', from: '2026-03-01', to: '2026-04-01' })).toBe('완독, 2026-03-01부터 2026-04-01까지');
   expect(describe({ status: 'reading' })).toBeNull();
-});
-
-test('홈에서 보고 있는 상태와 기간을 적는다', () => {
-  const describe = (changes: Partial<LibraryFilter>) => describeShown(resolve(changes).query, changes.period ?? 'all');
-  expect(describe({})).toBe('전체 보기');
-  expect(describe({ status: 'owned' })).toBe('보유 중');
-  expect(describe({ status: 'finished', period: 'year' })).toBe('완독, 올해');
-  expect(describe({ period: 'year' })).toBe('완독, 올해');
-  expect(describe({ status: 'reading', period: 'year' })).toBe('읽는 중');
 });

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 
 import { FlatList, Image, StyleSheet, useWindowDimensions } from 'react-native';
 
@@ -16,6 +16,10 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('@/features/search/bookService', () => ({ fetchBookDetails: jest.fn() }));
 jest.mock('./libraryService', () => ({ fetchEntries: jest.fn() }));
+jest.mock('@/features/calendar/ReadingCalendar', () => {
+  const { Button } = jest.requireActual('@/components/Button');
+  return { ReadingCalendar: ({ onOpenEntry }: { onOpenEntry: (id: string) => void }) => <Button label="캘린더의 책" onPress={() => onOpenEntry('entry-1')} /> };
+});
 jest.mock('./photoService', () => ({ ...jest.requireActual('./photoService'), fetchPhotoUrls: jest.fn() }));
 
 const entries = jest.mocked(fetchEntries);
@@ -34,6 +38,7 @@ async function choose(label: '읽기 상태' | '다 읽은 때' | '보기 방식
   await userEvent.press(await screen.findByRole('button', { name: new RegExp(`^${label}, `) }));
   await userEvent.press(screen.getByRole('radio', { name }));
 }
+const openTab = async (name: string | RegExp) => userEvent.press(screen.getByRole('tab', { name }));
 const chooseView = (name: string) => choose('보기 방식', name);
 
 beforeEach(() => {
@@ -52,16 +57,15 @@ test('검색창과 바코드 단추로 책을 찾는다', async () => {
   expect(props.onScan).toHaveBeenCalled();
 });
 
-test('기간을 고르면 그때 다 읽은 책과 권수를 보여준다', async () => {
-  entries.mockResolvedValue(toPage([makeEntry({ status: 'finished' })], false, 47));
+test('기간을 고르면 그때 다 읽은 책을 보여준다', async () => {
+  entries.mockResolvedValue(toPage([makeEntry({ status: 'finished' })]));
   await renderHome();
-  expect(await screen.findByRole('header', { name: '완독, 47권' })).toBeOnTheScreen();
+  expect(await screen.findByRole('button', { name: /^밤의 서재, / })).toBeOnTheScreen();
   entries.mockResolvedValue(toPage([]));
   await choose('다 읽은 때', '올해');
   const year = new Date().getFullYear();
   expect(entries).toHaveBeenLastCalledWith(0, { ...FINISHED, from: `${year}-01-01`, to: `${year}-12-31` });
-  expect(await screen.findByRole('header', { name: '완독, 올해, 0권' })).toBeOnTheScreen();
-  expect(screen.getByText('조건에 맞는 책이 없어요')).toBeOnTheScreen();
+  expect(await screen.findByText('조건에 맞는 책이 없어요')).toBeOnTheScreen();
   expect(screen.queryByText('아직 쌓은 책이 없어요')).toBeNull();
 });
 
@@ -69,12 +73,10 @@ test('읽기 상태를 고르면 그 상태의 책을 보여주고, 다 읽지 �
   await renderHome();
   await choose('읽기 상태', '보유 중');
   expect(entries).toHaveBeenLastCalledWith(0, { ...FINISHED, status: 'owned' });
-  expect(await screen.findByRole('header', { name: '보유 중, 0권' })).toBeOnTheScreen();
-  expect(screen.getByText('갖고만 있는 책이 없어요')).toBeOnTheScreen();
+  expect(await screen.findByText('갖고만 있는 책이 없어요')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^다 읽은 때/ })).toBeNull();
   await choose('읽기 상태', '전체');
   expect(entries).toHaveBeenLastCalledWith(0, { ...FINISHED, status: null });
-  expect(await screen.findByRole('header', { name: '전체 보기, 0권' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: '다 읽은 때, 전체 기간' })).toBeOnTheScreen();
 });
 
@@ -92,6 +94,40 @@ test('불러오지 못하면 다시 시도할 수 있다', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('서재를 불러오지 못했어요.');
   await userEvent.press(screen.getByRole('button', { name: '다시 시도' }));
   expect(await screen.findByText('아직 쌓은 책이 없어요')).toBeOnTheScreen();
+});
+
+describe('캘린더', () => {
+  test('위쪽 탭에서 고르면 책 목록과 고르는 버튼 대신 캘린더를 보여주고, 누르면 그 책을 연다', async () => {
+    entries.mockResolvedValue(toPage([makeEntry({ status: 'finished' })]));
+    await renderHome();
+    await screen.findByRole('button', { name: /^밤의 서재, / });
+    expect(screen.getByRole('tab', { name: '내 책' })).toBeSelected();
+    expect(screen.queryByText(/\d권/)).toBeNull();
+    await openTab('캘린더');
+    expect(screen.getByRole('tab', { name: '캘린더' })).toBeSelected();
+    expect(screen.getByRole('tab', { name: '내 책' })).not.toBeSelected();
+    expect(screen.queryByRole('button', { name: /^(읽기 상태|다 읽은 때|보기 방식|밤의 서재), / })).toBeNull();
+    await userEvent.press(screen.getByRole('button', { name: '캘린더의 책' }));
+    expect(props.onOpenEntry).toHaveBeenCalledWith('entry-1');
+  });
+
+  test('책 탭으로 돌아가면 고르던 분류와 보기 방식이 그대로 있다', async () => {
+    await renderHome();
+    await choose('읽기 상태', '보유 중');
+    await chooseView('표지');
+    await openTab('캘린더');
+    expect(screen.queryByText('갖고만 있는 책이 없어요')).toBeNull();
+    await openTab('내 책');
+    expect(screen.getByText('갖고만 있는 책이 없어요')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '보기 방식, 표지' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: '캘린더의 책' })).toBeNull();
+  });
+
+  test('보기 방식에는 캘린더를 두지 않는다', async () => {
+    await renderHome();
+    await userEvent.press(await screen.findByRole('button', { name: /^보기 방식, / }));
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
 });
 
 describe('표지', () => {
@@ -281,7 +317,8 @@ describe('책장', () => {
     entries.mockResolvedValue(toPage([makeEntry({ status: 'finished' })]));
     await renderHome();
     await showShelves();
-    expect(await screen.findByRole('header', { name: /, 1권$/ })).toBeOnTheScreen();
+    await waitFor(() => expect(fetchBookDetails).toHaveBeenCalled());
+    expect(screen.getByLabelText('서재를 불러오는 중')).toBeOnTheScreen();
     expect(screen.queryByText('아직 꽂은 책이 없어요')).toBeNull();
   });
 
