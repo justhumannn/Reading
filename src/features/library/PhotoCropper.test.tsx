@@ -2,7 +2,7 @@ import { fireEvent, render, screen, userEvent } from '@testing-library/react-nat
 
 import { PhotoCropper } from './PhotoCropper';
 
-const props = { title: '표지에 맞춰 주세요', photo: { uri: 'file:///photo.jpg', width: 1000, height: 2000 }, isSaving: false, error: null, onConfirm: jest.fn(), onCancel: jest.fn() };
+const props = { title: '표지에 맞춰 주세요', hint: '책만 남겨 주세요.', photo: { uri: 'file:///photo.jpg', width: 1000, height: 2000 }, isSaving: false, error: null, onConfirm: jest.fn(), onCancel: jest.fn() };
 beforeEach(() => jest.clearAllMocks());
 
 const confirmedArea = async () => {

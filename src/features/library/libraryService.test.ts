@@ -10,7 +10,7 @@ const from = supabase.from as jest.Mock;
 
 const row = {
   id: 'entry-1', user_id: 'user-1', status: 'reading', rating: null, review: null, genre: null, total_pages: 320, current_page: 120,
-  started_on: '2026-12-01', finished_on: null, cover_photo_at: null, spine_photo_at: null, place: null, shared_place_id: null, hidden_at: null,
+  started_on: '2026-12-01', finished_on: null, cover_photo_at: null, spine_photo_at: null, place_photo_at: null, place: null, shared_place_id: null, hidden_at: null,
   edition: { id: 'edition-1', source: 'yes24', source_item_id: '1', isbn13: '9791100000014', edition_label: null, title: null, author: null, publisher: null },
 };
 
@@ -117,7 +117,7 @@ test('서재에서 뺄 때 사진부터 지우고, 사진을 못 지우면 기�
   const query = mockQuery({ error: null });
   const entry = makeEntry({ coverPhotoAt: '2026-12-28T00:00:00Z' });
   await removeEntry(entry);
-  expect(removePhotos).toHaveBeenCalledWith(entry, ['cover', 'spine']);
+  expect(removePhotos).toHaveBeenCalledWith(entry, ['cover', 'spine', 'place']);
   expect(query.delete).toHaveBeenCalled();
 
   query.delete!.mockClear();

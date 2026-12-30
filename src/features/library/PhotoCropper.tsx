@@ -16,8 +16,10 @@ const INNER = 12;
 const STAGE_HEIGHT_RATIO = 0.6;
 const STEP = 0.02;
 
-type Props = {
+export type PhotoCropperProps = {
   title: string;
+  /** 무엇을 남길지 알려주는 말. */
+  hint: string;
   photo: Photo;
   isSaving: boolean;
   error: Error | null;
@@ -26,7 +28,7 @@ type Props = {
 };
 
 /** 책은 비율이 저마다 달라 네 가장자리를 따로 옮긴다. */
-export function PhotoCropper({ title, photo, isSaving, error, onConfirm, onCancel }: Props) {
+export function PhotoCropper({ title, hint, photo, isSaving, error, onConfirm, onCancel }: PhotoCropperProps) {
   const window = useWindowDimensions();
   const [area, setArea] = useState(FULL_AREA);
   const maxWidth = window.width - OUTER * 2;
@@ -47,7 +49,7 @@ export function PhotoCropper({ title, photo, isSaving, error, onConfirm, onCance
         ))}
       </View>
       <ScrollView contentContainerStyle={styles.actions}>
-        <Text style={styles.hint}>테두리를 끌어 책만 남겨 주세요.</Text>
+        <Text style={styles.hint}>{hint}</Text>
         <ErrorMessage message={error?.message ?? null} />
         <Button label="이대로 쓰기" isBusy={isSaving} onPress={() => onConfirm(area)} />
         <Button variant="plain" label="취소" disabled={isSaving} onPress={onCancel} />

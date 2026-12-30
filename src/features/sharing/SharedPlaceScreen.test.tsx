@@ -7,7 +7,7 @@ import { makeBook } from '@/features/search/testBooks';
 import { confirm } from '@/lib/confirm';
 
 import { SharedPlaceScreen } from './SharedPlaceScreen';
-import { blockSharer, fetchPlaceBooks, fetchSharedCover, fetchSharedPlace, reportBook } from './sharingService';
+import { blockSharer, fetchPlaceBooks, fetchSharedPhoto, fetchSharedPlace, reportBook } from './sharingService';
 import { makeSharedBook, makeSharedPlace } from './testSharing';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -15,7 +15,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/search/bookService', () => ({ fetchBookDetails: jest.fn() }));
 jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('./sharingService', () => ({
-  ...jest.requireActual('./sharingService'), fetchSharedPlace: jest.fn(), fetchPlaceBooks: jest.fn(), fetchSharedCover: jest.fn(), reportBook: jest.fn(), blockSharer: jest.fn(),
+  ...jest.requireActual('./sharingService'), fetchSharedPlace: jest.fn(), fetchPlaceBooks: jest.fn(), fetchSharedPhoto: jest.fn(), reportBook: jest.fn(), blockSharer: jest.fn(),
 }));
 
 const onBrowse = jest.fn();
@@ -33,7 +33,7 @@ beforeEach(() => {
   jest.mocked(fetchSharedPlace).mockResolvedValue(makeSharedPlace());
   jest.mocked(fetchPlaceBooks).mockResolvedValue({ books: [makeSharedBook()], hasMore: false });
   jest.mocked(fetchBookDetails).mockResolvedValue([makeBook()]);
-  jest.mocked(fetchSharedCover).mockResolvedValue('data:image/jpeg;base64,AQID');
+  jest.mocked(fetchSharedPhoto).mockResolvedValue('data:image/jpeg;base64,AQID');
   jest.mocked(confirm).mockResolvedValue(true);
 });
 
@@ -83,7 +83,7 @@ test('불러오지 못하면 다시 시도할 수 있다', async () => {
 test('까닭을 골라 신고하면 책이 사라진다', async () => {
   await renderPlace();
   await press(REPORT);
-  await userEvent.press(screen.getByRole('radio', { name: /집이나 개인정보/ }));
+  await userEvent.press(screen.getByRole('radio', { name: /개인정보/ }));
   await press('신고하기');
   expect(await screen.findByText('신고했어요')).toBeOnTheScreen();
   expect(reportBook).toHaveBeenCalledWith('entry-1', 'privacy');
@@ -143,4 +143,20 @@ test('다음 책을 가져오지 못하면 그 쪽부터 다시 가져온다', a
   await press('다시 시도');
   expect(await screen.findByText('독립출판 책')).toBeOnTheScreen();
   expect(jest.mocked(fetchPlaceBooks).mock.calls.map(([, page]) => page)).toEqual([0, 1, 1]);
+});
+
+test('장소에서 책과 함께 찍은 사진을 보여주고, 받지 못하면 다시 받을 수 있다', async () => {
+  jest.mocked(fetchPlaceBooks).mockResolvedValue({ books: [makeSharedBook({ hasPlacePhoto: true })], hasMore: false });
+  jest.mocked(fetchSharedPhoto).mockRejectedValueOnce(new Error('offline'));
+  await renderPlace();
+  await press('밤의 서재, 장소 사진 다시 불러오기');
+  expect((await screen.findByLabelText('이 장소에서 찍은 밤의 서재')).props.source).toEqual({ uri: 'data:image/jpeg;base64,AQID' });
+  expect(fetchSharedPhoto).toHaveBeenCalledWith('entry-1', 'place');
+});
+
+test('장소 사진이 없으면 자리를 비워 두지 않는다', async () => {
+  await renderPlace();
+  await screen.findByText('밤의 서재');
+  expect(screen.queryByLabelText(/이 장소에서 찍은/)).toBeNull();
+  expect(fetchSharedPhoto).not.toHaveBeenCalled();
 });

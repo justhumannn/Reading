@@ -51,14 +51,14 @@ select throws_ok($$ select * from public.shared_entries $$, '42501', null, '누�
 select throws_ok($$ insert into public.library_entries (edition_id, status, place_id) values ('aaaaaaaa-0000-0000-0000-000000000003', 'finished', 'cccccccc-0000-0000-0000-000000000002') $$, '42501', null, '공개된 장소라도 남이 만든 곳에는 책을 둘 수 없다');
 
 -- 표지 사진
-select is(public.is_cover_shared('bbbbbbbb-0000-0000-0000-000000000001'), false, '사진이 없는 책은 표지를 내주지 않는다');
+select is(exists (select public.shared_photos(array['bbbbbbbb-0000-0000-0000-000000000001']::uuid[], 'cover')), false, '사진이 없는 책은 표지를 내주지 않는다');
 select pg_temp.act_as(1);
 insert into storage.objects (bucket_id, name) values
   ('book-photos', '00000000-0000-0000-0000-000000000001/bbbbbbbb-0000-0000-0000-000000000001/cover.jpg');
 update public.library_entries set cover_photo_at = now() where id = 'bbbbbbbb-0000-0000-0000-000000000001';
 select pg_temp.act_as(2);
-select is(public.is_cover_shared('bbbbbbbb-0000-0000-0000-000000000001'), true, '공개한 책의 표지는 내줄 수 있다');
-select is(public.is_cover_shared('bbbbbbbb-0000-0000-0000-000000000003'), false, '공개하지 않은 책의 표지는 내주지 않는다');
+select is(exists (select public.shared_photos(array['bbbbbbbb-0000-0000-0000-000000000001']::uuid[], 'cover')), true, '공개한 책의 표지는 내줄 수 있다');
+select is(exists (select public.shared_photos(array['bbbbbbbb-0000-0000-0000-000000000003']::uuid[], 'cover')), false, '공개하지 않은 책의 표지는 내주지 않는다');
 select is((select has_cover from public.place_books('cccccccc-0000-0000-0000-000000000001')), true, '찍은 표지가 있는지 알려준다');
 select is_empty($$ select name from storage.objects where bucket_id = 'book-photos' and name like '%bbbbbbbb-0000%' $$, '공개한 책이라도 사진 파일의 경로와 올린 시각은 볼 수 없다');
 
@@ -98,7 +98,7 @@ select pg_temp.act_as(4);
 select public.report_shared_book('bbbbbbbb-0000-0000-0000-000000000001', 'cover');
 select pg_temp.act_as(5);
 select is_empty($$ select pg_temp.titles('cccccccc-0000-0000-0000-000000000001') $$, '세 사람이 신고하면 모두에게 가려진다');
-select is(public.is_cover_shared('bbbbbbbb-0000-0000-0000-000000000001'), false, '가려진 책은 표지도 내주지 않는다');
+select is(exists (select public.shared_photos(array['bbbbbbbb-0000-0000-0000-000000000001']::uuid[], 'cover')), false, '가려진 책은 표지도 내주지 않는다');
 select pg_temp.act_as(1);
 update public.library_entries set shared_place_id = null where id = 'bbbbbbbb-0000-0000-0000-000000000001';
 update public.library_entries set shared_place_id = place_id where id = 'bbbbbbbb-0000-0000-0000-000000000001';
@@ -115,7 +115,7 @@ select results_eq($$ select name from public.shared_places(29, 129, 31, 131) $$,
 reset role;
 select ok(not has_function_privilege('anon', 'public.shared_places(double precision, double precision, double precision, double precision)', 'execute')
   and not has_function_privilege('anon', 'public.place_books(uuid, integer)', 'execute')
-  and not has_function_privilege('anon', 'public.is_cover_shared(uuid)', 'execute'), '로그인하지 않으면 볼 수 없다');
+  and not has_function_privilege('anon', 'public.shared_photos(uuid[], text)', 'execute'), '로그인하지 않으면 볼 수 없다');
 delete from public.library_entries where id = 'bbbbbbbb-0000-0000-0000-000000000001';
 select is((select count(*)::int from public.content_reports where entry_id is null and snapshot like '%첫째 책%모의카페%'), 3, '책을 지워도 신고 기록은 남는다');
 

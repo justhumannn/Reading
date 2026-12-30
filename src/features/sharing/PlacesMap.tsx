@@ -5,20 +5,21 @@ import { parseMapKey } from '@/lib/publicKeys';
 import { MapNotice } from '@/features/places/PinMap';
 import type { Coords } from '@/features/places/place';
 
-import { buildPlacesMapPage, readPlacesMessage, toPins } from './placesMapPage';
+import { buildPlacesMapPage, type PinPhotos, readPlacesMessage, toPins } from './placesMapPage';
 import { type Bounds, boundsAround, roundBounds, type SharedPlace } from './sharedPlace';
 
 type Props = {
   /** 처음 보여줄 자리. 모르면 전국을 보여준다. 나중에 바꿔도 지도는 움직이지 않는다. */
   start: Coords | null;
   places: SharedPlace[];
+  photos: PinPhotos;
   /** 지도가 보여주는 범위. 지도를 열지 못하면 처음 자리의 둘레를 알려, 목록으로는 볼 수 있게 한다. */
   onView: (bounds: Bounds) => void;
   onPick: (placeId: string) => void;
 };
 
-/** 책이 놓인 장소에 권수를 적은 핀을 꽂은 카카오맵. */
-export function PlacesMap({ start, places, onView, onPick }: Props) {
+/** 책이 놓인 장소에 권수를 적은 핀과 장소 사진을 꽂은 카카오맵. */
+export function PlacesMap({ start, places, photos, onView, onPick }: Props) {
   const mapKey = parseMapKey(process.env.EXPO_PUBLIC_KAKAO_JAVASCRIPT_KEY);
   const [first] = useState(start);
   const [status, setStatus] = useState<'opening' | 'open' | 'failed'>('opening');
@@ -41,5 +42,5 @@ export function PlacesMap({ start, places, onView, onPick }: Props) {
     }
   };
   // 페이지가 열리기 전에 보낸 핀은 사라지므로, 첫 범위를 받은 뒤에 보낸다.
-  return <PageFrame title="지도" testID="map-frame" html={html} message={status === 'open' ? toPins(places) : null} onMessage={handleMessage} onFail={() => setStatus('failed')} />;
+  return <PageFrame title="지도" testID="map-frame" html={html} message={status === 'open' ? toPins(places, photos) : null} onMessage={handleMessage} onFail={() => setStatus('failed')} />;
 }

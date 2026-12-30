@@ -16,6 +16,7 @@ import { BlockedSharers } from './BlockedSharers';
 import { PlacesMap } from './PlacesMap';
 import { type Bounds, describeSharedPlace, MAX_SHARED_PLACES, type SharedPlace } from './sharedPlace';
 import { fetchSharedPlaces } from './sharingService';
+import { usePinPhotos } from './usePinPhotos';
 
 const NO_PLACES: SharedPlace[] = [];
 
@@ -34,6 +35,7 @@ export function PlacesMapScreen({ onOpenPlace }: { onOpenPlace: (placeId: string
     queryFn: bounds ? () => fetchSharedPlaces(bounds) : skipToken,
     placeholderData: keepPreviousData,
   });
+  const photos = usePinPhotos(places ?? NO_PLACES);
   const isWaiting = location.isLocating && !location.coords && !bounds;
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={placeStyles.screen}>
@@ -42,7 +44,7 @@ export function PlacesMapScreen({ onOpenPlace }: { onOpenPlace: (placeId: string
       <View style={styles.map}>
         {isWaiting
           ? <MapNotice text="지금 위치를 찾는 중이에요." />
-          : <PlacesMap key={location.turn} start={location.coords} places={places ?? NO_PLACES} onView={setBounds} onPick={onOpenPlace} />}
+          : <PlacesMap key={location.turn} start={location.coords} places={places ?? NO_PLACES} photos={photos} onView={setBounds} onPick={onOpenPlace} />}
       </View>
       <View style={styles.list}>
         <FlatList

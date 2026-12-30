@@ -23,7 +23,7 @@ set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","r
 select lives_ok($$ insert into storage.objects (bucket_id, name) values
   ('book-photos', '11111111-1111-1111-1111-111111111111/bbbbbbbb-0000-0000-0000-000000000001/cover.jpg') $$, '자기 책의 표지를 올릴 수 있다');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values
-  ('book-photos', '11111111-1111-1111-1111-111111111111/bbbbbbbb-0000-0000-0000-000000000001/extra.jpg') $$, '42501', null, '표지와 책등이 아닌 파일은 올릴 수 없다');
+  ('book-photos', '11111111-1111-1111-1111-111111111111/bbbbbbbb-0000-0000-0000-000000000001/extra.jpg') $$, '42501', null, '정해진 사진이 아닌 파일은 올릴 수 없다');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values
   ('book-photos', '11111111-1111-1111-1111-111111111111/cccccccc-0000-0000-0000-000000000009/cover.jpg') $$, '42501', null, '서재에 없는 책의 사진은 올릴 수 없다');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values
@@ -42,7 +42,7 @@ select throws_ok($$ insert into storage.objects (bucket_id, name) values
 reset role;
 
 insert into storage.objects (bucket_id, name)
-  select 'book-photos', '22222222-2222-2222-2222-222222222222/old/' || n || '.jpg' from generate_series(1, 4000) n;
+  select 'book-photos', '22222222-2222-2222-2222-222222222222/old/' || n || '.jpg' from generate_series(1, 8000) n;
 insert into public.library_entries (id, user_id, edition_id, status) values
   ('bbbbbbbb-0000-0000-0000-000000000004', '22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000001', 'finished');
 set local role authenticated;
