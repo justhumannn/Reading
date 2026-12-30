@@ -31,8 +31,8 @@ export function AccountScreen({ email, onOpenDocument }: Props) {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenTitle>설정</ScreenTitle>
-        <Section title="로그인">
+        <ScreenTitle>마이 페이지</ScreenTitle>
+        <Section title="계정 설정">
           <Text selectable style={styles.body}>{email}</Text>
           <Button variant="plain" label="로그아웃" isBusy={leave.isPending} onPress={() => leave.mutate()} />
           <ErrorMessage message={leave.error?.message ?? null} />

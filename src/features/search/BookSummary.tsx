@@ -6,7 +6,9 @@ import { colors, radius } from '@/theme';
 import type { Book } from './contract';
 import { formatMonth } from './formatMonth';
 
-const COVER_RATIO = 1.5;
+export const COVER_RATIO = 1.5;
+/** 이보다 좁으면 ‘표지 없음’이 낱말 가운데에서 끊긴다. */
+const MIN_ONE_LINE_WIDTH = 60;
 
 export type SummaryBook = Pick<Book, 'title' | 'author' | 'publisher' | 'publishedOn' | 'pages' | 'coverUrl'>;
 
@@ -20,7 +22,7 @@ export function BookCover({ url, width }: { url: string | null; width: number })
   const [hasError, setHasError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const size = { width, height: width * COVER_RATIO };
-  if (!url || hasError) return <View style={[styles.noCover, size]}><Text style={styles.noCoverText}>표지 없음</Text></View>;
+  if (!url || hasError) return <View style={[styles.noCover, size]}><Text style={styles.noCoverText}>{width < MIN_ONE_LINE_WIDTH ? '표지\n없음' : '표지 없음'}</Text></View>;
   return (
     <Image
       testID="cover"
@@ -58,5 +60,5 @@ const styles = StyleSheet.create({
   note: { color: colors.ink, fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'] },
   coverLoading: { backgroundColor: colors.emptySlot, borderRadius: radius },
   noCover: { justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.emptySlot, borderRadius: radius },
-  noCoverText: { color: colors.inkMuted, fontSize: 12 },
+  noCoverText: { color: colors.inkMuted, fontSize: 12, textAlign: 'center' },
 });

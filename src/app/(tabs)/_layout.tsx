@@ -10,7 +10,7 @@ const TABS = [
   { name: 'library', title: '서재', icon: 'library' },
   { name: 'places', title: '장소', icon: 'location' },
   { name: 'reviews', title: '기록', icon: 'create' },
-  { name: 'account', title: '설정', icon: 'settings' },
+  { name: 'account', title: '마이 페이지', icon: 'person' },
 ] as const;
 
 const ICON_ROW_HEIGHT = 40;

@@ -62,12 +62,6 @@ export function describePeriod({ from, to }: LibraryQuery, period: Period): stri
   return [from && `${from}부터`, to && `${to}까지`].filter(Boolean).join(' ');
 }
 
-/** 홈 위에 적는, 지금 보고 있는 책의 읽기 상태와 기간. */
-export function describeShown(query: LibraryQuery, period: Period): string {
-  const status = STATUS_LABELS.find(([value]) => value === query.status)?.[1] ?? '전체 보기';
-  return [status, describePeriod(query, period)].filter(Boolean).join(', ');
-}
-
 /** 걸어 둔 갈래와 기간. 아무것도 걸지 않았으면 null이다. 읽기 상태는 화면 위에 보이므로, 기간 때문에 완독만 남았을 때만 적는다. */
 export function describeFilter(query: LibraryQuery, filter: LibraryFilter): string | null {
   const genre = query.genre === 'none' ? '갈래 없음' : query.genre && bookClasses[query.genre].label;

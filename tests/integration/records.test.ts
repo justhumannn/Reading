@@ -44,6 +44,16 @@ test('DB도 말이 안 되는 기록은 거부한다', async () => {
   expect((await alice.from('library_entries').update({ current_page: 500, total_pages: 320 }).eq('id', entryId)).error?.code).toBe('23514');
 });
 
+test('읽은 쪽을 올리면 오늘 읽은 책으로 남고, 남은 볼 수 없다', async () => {
+  const readingDaysOf = (client: SupabaseClient) => client.from('reading_days')
+    .select('read_on, entry:library_entries(id, current_page, edition:book_editions(title), place:places(id))').order('read_on').order('recorded_at').order('entry_id');
+  expect((await readingDaysOf(alice)).data).toEqual([]);
+  expect((await alice.from('library_entries').update({ status: 'reading', current_page: 30, finished_on: null }).eq('id', entryId)).error).toBeNull();
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+  expect(await readingDaysOf(alice)).toMatchObject({ error: null, data: [{ read_on: today, entry: { id: entryId, current_page: 30, edition: { title: '독립출판 책' }, place: null } }] });
+  expect((await readingDaysOf(bob)).data).toEqual([]);
+});
+
 test('올린 표지를 임시 주소로 보고, 새 사진으로 바꿀 수 있다', async () => {
   expect((await photosOf(alice).upload(coverPath, bytes(100), JPEG)).error).toBeNull();
   expect((await photosOf(alice).upload(coverPath, bytes(200, 2), JPEG)).error).toBeNull();

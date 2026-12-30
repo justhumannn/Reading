@@ -1,6 +1,6 @@
 /** 날짜는 'YYYY-MM-DD', 달은 'YYYY-MM' 글자로 다룬다. 글자 순서가 곧 날짜 순서라 그대로 견줄 수 있다. */
 
-const DAYS_IN_WEEK = 7;
+export const DAYS_IN_WEEK = 7;
 /** 어느 달이든 여섯 주면 들어간다. 줄 수를 늘 같게 해, 달을 넘겨도 달력의 크기가 바뀌지 않는다. */
 const CALENDAR_CELLS = 6 * DAYS_IN_WEEK;
 
@@ -19,6 +19,14 @@ export function formatDateInput(input: string): string {
 export function isRealDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+export const toMonth = (date: string): string => date.slice(0, 7);
+
+/** 화면 읽기 프로그램이 읽을 날짜. */
+export function describeDay(date: string, today: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${year}년 ${month}월 ${day}일${date === today ? ', 오늘' : ''}`;
 }
 
 export function shiftMonth(month: string, count: number): string {

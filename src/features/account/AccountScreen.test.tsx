@@ -30,6 +30,11 @@ test('가입한 이메일을 보여주고 문서를 연다', async () => {
   expect(onOpenDocument).toHaveBeenCalledWith('privacy');
 });
 
+test('계정 설정부터 보여주고, 캘린더는 두지 않는다', async () => {
+  await open();
+  expect(screen.getAllByRole('header').map(({ props }) => props.children)).toEqual(['마이 페이지', '계정 설정', '위치 이용', '약관과 문의', '정보 출처', '계정 지우기']);
+});
+
 test('책과 장소 정보의 출처를 한곳에 적는다', async () => {
   await open();
   expect(screen.getByRole('header', { name: '정보 출처' })).toBeOnTheScreen();

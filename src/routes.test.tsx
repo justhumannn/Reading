@@ -39,7 +39,7 @@ const run = async (name: string, action: string, ...args: unknown[]) => act(asyn
 test('아래 탭으로 다섯 화면을 오간다', async () => {
   await open('/');
   expect(screen.getAllByRole('button', { name: /탭$/ })).toHaveLength(5);
-  for (const [name, path] of [['서재', '/library'], ['장소', '/places'], ['기록', '/reviews'], ['설정', '/account'], ['홈', '/']] as const) {
+  for (const [name, path] of [['서재', '/library'], ['장소', '/places'], ['기록', '/reviews'], ['마이 페이지', '/account'], ['홈', '/']] as const) {
     await pressTab(name);
     expect(screen).toHavePathname(path);
   }

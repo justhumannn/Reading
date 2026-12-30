@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ReadingCalendar } from '@/features/calendar/ReadingCalendar';
 import { toLocalDate } from '@/lib/date';
 
 import { BookcaseNav } from './BookcaseNav';
@@ -10,8 +11,8 @@ import { CoverCell } from './CoverCell';
 import { layOutGrid, toRows } from './coverGrid';
 import { EMPTY_TITLES, EmptyBookcase, EmptyMessage, EmptyShelf, NoMatch } from './EmptyLibrary';
 import { EntryListStatus } from './EntryListStatus';
-import { HomeHeader, type HomeView } from './HomeHeader';
-import { describeShown, type LibraryFilter, type LibraryQuery, NO_FILTER, resolveFilter } from './libraryFilter';
+import { HomeHeader, type HomeTab, type HomeView } from './HomeHeader';
+import { type LibraryFilter, type LibraryQuery, NO_FILTER, resolveFilter } from './libraryFilter';
 import { listStyles, MAX_WIDTH, SCREEN_PADDING } from './listStyles';
 import { layOutShelfBook, SIDE_PANEL, toBookcases, toShelves } from './shelf';
 import { ShelfSpine } from './ShelfSpine';
@@ -29,6 +30,7 @@ type Props = { onFindBook: () => void; onScan: () => void; onOpenEntry: (entryId
 export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const screenWidth = Math.min(width, MAX_WIDTH);
+  const [tab, setTab] = useState<HomeTab>('books');
   const [view, setView] = useState<HomeView>('tower');
   const [filter, setFilter] = useState(FINISHED);
   const [bookcaseIndex, setBookcaseIndex] = useState(0);
@@ -37,6 +39,7 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
   const hasPeriod = query.from !== null || query.to !== null;
   const isTower = view === 'tower';
   const isShelf = view === 'shelf';
+  const isCalendar = tab === 'calendar';
 
   const listQuery: LibraryQuery = isShelf ? { ...query, isOldestFirst: true } : query;
   const { entries, total, hasLoaded, books, isBookLoading, details, photoUrls, loadMore, isLoading, ...status } = useEntryList(listQuery, view === 'covers' ? 'cover' : 'spine');
@@ -54,11 +57,16 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
   const bookcases = toBookcases(shelves);
   // 책을 지우면 보고 있던 책장이 없어질 수 있다.
   const currentIndex = Math.max(0, Math.min(bookcaseIndex, bookcases.length - 1));
-  const rows = isShelf ? [] : toRows(items, isTower ? 1 : grid.columns);
+  const rows = isShelf || isCalendar ? [] : toRows(items, isTower ? 1 : grid.columns);
   const empty = hasPeriod ? <NoMatch hasPeriod />
     : filter.status !== 'finished' ? <EmptyMessage title={EMPTY_TITLES[filter.status]} hint="책을 찾아 담을 수 있어요." />
     : isShelf ? <EmptyBookcase /> : <EmptyShelf />;
 
+  // 다른 탭을 보고 오면 책장은 첫 책장부터 다시 그려진다.
+  const changeTab = (next: HomeTab) => {
+    setTab(next);
+    setBookcaseIndex(0);
+  };
   const changeView = (next: HomeView) => {
     setView(next);
     setBookcaseIndex(0);
@@ -78,21 +86,21 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
         contentContainerStyle={[listStyles.body, styles.aboveFloor]}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={isTower ? INITIAL_SPINES : undefined}
-        onEndReached={isShelf ? undefined : loadMore}
+        onEndReached={isShelf || isCalendar ? undefined : loadMore}
         // 책이 몇 권 없을 때도 탑은 화면 아래쪽에서부터 쌓인다.
-        ListHeaderComponentStyle={isTower && entries.length > 0 && styles.aboveTower}
+        ListHeaderComponentStyle={isTower && !isCalendar && entries.length > 0 && styles.aboveTower}
         ListHeaderComponent={
           <HomeHeader
+            tab={tab}
+            onChangeTab={changeTab}
             view={view}
             onChangeView={changeView}
             filter={filter}
             onChangeFilter={changeFilter}
             filterError={filterError}
-            shown={describeShown(query, filter.period)}
-            total={total}
             onFindBook={onFindBook}
             onScan={onScan}
-            bookcaseNav={bookcases.length > 1 && (
+            bookcaseNav={!isCalendar && bookcases.length > 1 && (
               <BookcaseNav
                 index={currentIndex}
                 count={bookcases.length}
@@ -102,8 +110,10 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
             )}
           />
         }
-        // 책장은 옆으로 넘기므로 세로 목록의 줄로 두지 않고, 줄이 없는 자리에 통째로 놓는다.
-        ListEmptyComponent={bookcases.length > 0 ? (
+        // 캘린더와 옆으로 넘기는 책장은 세로 목록의 줄로 두지 않고, 줄이 없는 자리에 통째로 놓는다.
+        ListEmptyComponent={isCalendar ? (
+          <View style={listStyles.section}><ReadingCalendar onOpenEntry={onOpenEntry} /></View>
+        ) : bookcases.length > 0 ? (
           <BookcasePager
             // 분류를 바꾸면 첫 책장부터 다시 보여준다.
             key={JSON.stringify(query)}
@@ -125,7 +135,7 @@ export function HomeScreen({ onFindBook, onScan, onOpenEntry }: Props) {
             </View>
           );
         }}
-        ListFooterComponent={<View style={listStyles.section}><EntryListStatus {...status} isLoading={isLoading || isWaiting} /></View>}
+        ListFooterComponent={isCalendar ? undefined : <View style={listStyles.section}><EntryListStatus {...status} isLoading={isLoading || isWaiting} /></View>}
       />
     </SafeAreaView>
   );

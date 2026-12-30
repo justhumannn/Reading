@@ -10,6 +10,7 @@ import { listStyles } from './listStyles';
 import { CustomPeriod } from './PeriodField';
 import { STATUS_LABELS } from './statusLabels';
 
+export type HomeTab = 'books' | 'calendar';
 export type HomeView = 'tower' | 'shelf' | 'covers';
 const VIEW_LABELS: readonly (readonly [HomeView, string])[] = [['tower', '책 탑'], ['shelf', '책장'], ['covers', '표지']];
 const STATUS_FILTERS: readonly (readonly [LibraryFilter['status'], string])[] = [['all', '전체'], ...STATUS_LABELS];
@@ -18,21 +19,23 @@ const PERIOD_FILTERS = PERIOD_LABELS.map(([period, label]): [Period, string] => 
 const ICON_SIZE = 24;
 
 type Props = {
+  tab: HomeTab;
+  onChangeTab: (tab: HomeTab) => void;
   view: HomeView;
   onChangeView: (view: HomeView) => void;
   filter: LibraryFilter;
   onChangeFilter: (changes: Partial<LibraryFilter>) => void;
   filterError: string | null;
-  /** 지금 보고 있는 책의 읽기 상태와 기간. */
-  shown: string;
-  total: number | undefined;
   onFindBook: () => void;
   onScan: () => void;
-  /** 제목 옆에 두는, 책장을 넘기는 단추. */
+  /** 탭 옆에 두는, 책장을 넘기는 단추. */
   bookcaseNav?: ReactNode;
 };
 
-export function HomeHeader({ view, onChangeView, filter, onChangeFilter, filterError, shown, total, onFindBook, onScan, bookcaseNav }: Props) {
+export function HomeHeader({ tab, onChangeTab, view, onChangeView, filter, onChangeFilter, filterError, onFindBook, onScan, bookcaseNav }: Props) {
+  // 캘린더는 읽은 날을 모두 보여주므로, 책을 고르고 늘어놓는 방식을 묻지 않는다.
+  const isBooks = tab === 'books';
+  const hasPeriod = isBooks && canChoosePeriod(filter);
   return (
     <View style={[listStyles.section, styles.header]}>
       <View style={styles.finder}>
@@ -45,19 +48,36 @@ export function HomeHeader({ view, onChangeView, filter, onChangeFilter, filterE
         </Pressable>
       </View>
       <View style={styles.heading}>
-        <View accessible accessibilityRole="header" accessibilityLabel={`${shown}${total === undefined ? '' : `, ${total}권`}`} accessibilityLiveRegion="polite" style={styles.shown}>
-          <Text style={styles.shownText}>{shown}</Text>
-          {total !== undefined && <Text style={styles.total}>{total}권</Text>}
+        <View accessibilityRole="tablist" style={styles.tabs}>
+          <Tab title="내 책" isSelected={isBooks} onPress={() => onChangeTab('books')} />
+          <Tab title="캘린더" isSelected={!isBooks} onPress={() => onChangeTab('calendar')} />
         </View>
         {bookcaseNav}
       </View>
-      <View style={styles.choices}>
-        <DropdownChoice label="읽기 상태" options={STATUS_FILTERS} value={filter.status} onChange={(status) => onChangeFilter({ status })} />
-        {canChoosePeriod(filter) && <DropdownChoice label="다 읽은 때" options={PERIOD_FILTERS} value={filter.period} onChange={(period) => onChangeFilter({ period })} />}
-        <DropdownChoice label="보기 방식" options={VIEW_LABELS} value={view} onChange={onChangeView} />
-      </View>
-      {canChoosePeriod(filter) && <CustomPeriod filter={filter} error={filterError} onChange={onChangeFilter} />}
+      {isBooks && (
+        <View style={styles.choices}>
+          <DropdownChoice label="읽기 상태" options={STATUS_FILTERS} value={filter.status} onChange={(status) => onChangeFilter({ status })} />
+          {hasPeriod && <DropdownChoice label="다 읽은 때" options={PERIOD_FILTERS} value={filter.period} onChange={(period) => onChangeFilter({ period })} />}
+          <DropdownChoice label="보기 방식" options={VIEW_LABELS} value={view} onChange={onChangeView} />
+        </View>
+      )}
+      {hasPeriod && <CustomPeriod filter={filter} error={filterError} onChange={onChangeFilter} />}
     </View>
+  );
+}
+
+type TabProps = { title: string; isSelected: boolean; onPress: () => void };
+
+function Tab({ title, isSelected, onPress }: TabProps) {
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isSelected }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tab, isSelected && styles.selectedTab, pressed && styles.pressed]}
+    >
+      <Text style={[styles.tabText, !isSelected && styles.otherTabText]}>{title}</Text>
+    </Pressable>
   );
 }
 
@@ -69,10 +89,13 @@ const styles = StyleSheet.create({
   // 그림의 여백만큼 당겨 오른쪽 끝을 맞춘다.
   scan: { width: 48, height: 48, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
-  // 단추가 생겨도 책장이 아래로 밀리지 않게 제목과 한 줄에 두고, 좁거나 글자가 크면 다음 줄로 넘긴다.
+  // 단추가 생겨도 책장이 아래로 밀리지 않게 탭과 한 줄에 두고, 좁거나 글자가 크면 다음 줄로 넘긴다.
   heading: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
-  shown: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
-  shownText: { flexShrink: 1, color: colors.ink, fontFamily: fonts.heading, fontSize: 24, lineHeight: 34 },
+  tabs: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
+  // 고른 탭은 색만이 아니라 밑줄로도 구별한다.
+  tab: { flexShrink: 1, minHeight: 48, justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
+  selectedTab: { borderColor: colors.ink },
+  tabText: { color: colors.ink, fontFamily: fonts.heading, fontSize: 24, lineHeight: 34 },
+  otherTabText: { color: colors.inkMuted },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  total: { color: colors.inkMuted, fontSize: 18, fontVariant: ['tabular-nums'] },
 });

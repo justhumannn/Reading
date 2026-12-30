@@ -28,7 +28,7 @@ export const locationTerms = ({ appName, minAge, operator }: LegalContext): Lega
   {
     heading: '5. 내 권리',
     items: [
-      '‘설정’에서 언제든 동의를 거둘 수 있습니다. 거두면 위치를 쓴 기록도 바로 지웁니다.',
+      '‘마이 페이지’에서 언제든 동의를 거둘 수 있습니다. 거두면 위치를 쓴 기록도 바로 지웁니다.',
       '휴대폰 설정에서 위치 권한을 끄면 위치 쓰기를 잠시 멈출 수 있습니다.',
       `위치를 쓴 기록을 보여 달라고 하거나 틀린 것을 고쳐 달라고 할 수 있습니다. ${operator.email}로 요청하세요.`,
     ],
